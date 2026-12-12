@@ -1,5 +1,6 @@
 <script setup lang="ts">
-type ContentKind = 'practice' | 'publications' | 'cases'
+import ArrowIcon from '~/components/ui/ArrowIcon.vue'
+type ContentKind = 'publications' | 'cases'
 type ListItem = {
   slug: string
   title: string
@@ -41,7 +42,7 @@ useSeoMeta({
         />
         <h2>{{ item.title }}</h2>
         <p>{{ item.summary }}</p>
-        <span aria-hidden="true">↗</span>
+        <ArrowIcon />
       </NuxtLink>
     </div>
   </main>

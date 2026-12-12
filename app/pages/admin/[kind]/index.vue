@@ -1,6 +1,16 @@
 <script setup lang="ts">
 import { contentKindSchema } from '~~/shared/schemas/admin-content'
-type Entry = { id: number; title: string; slug: string; status: string }
+type Entry = {
+  id: number
+  title: string
+  slug: string
+  status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
+}
+const statusLabels = {
+  DRAFT: 'Черновик',
+  PUBLISHED: 'Опубликован',
+  ARCHIVED: 'Архив',
+}
 const route = useRoute()
 const result = contentKindSchema.safeParse(route.params.kind)
 if (!result.success)
@@ -38,7 +48,9 @@ useSeoMeta({
         class="admin-list-link"
         :to="`/admin/${kind}/${item.id}`"
         ><strong>{{ item.title }}</strong
-        ><span>{{ item.status }} / {{ item.slug }}</span></NuxtLink
+        ><span
+          >{{ statusLabels[item.status] }} / {{ item.slug }}</span
+        ></NuxtLink
       >
     </div>
   </main>

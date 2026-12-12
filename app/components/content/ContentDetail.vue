@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { RichNode } from '~~/shared/types/rich-text'
 import RichText from './RichText.vue'
+import ArrowDownIcon from '~/components/ui/ArrowDownIcon.vue'
+import ArrowIcon from '~/components/ui/ArrowIcon.vue'
 type ContentKind = 'practice' | 'publications' | 'cases'
 type Detail = {
   title: string
@@ -50,7 +52,17 @@ useSeoMeta({
 
 <template>
   <main v-if="data" id="main-content" class="content-page page-width">
-    <NuxtLink :to="`/${kind}`" class="content-back">← {{ label }}</NuxtLink>
+    <NuxtLink
+      :to="
+        kind === 'practice'
+          ? '/#practice'
+          : kind === 'cases'
+            ? '/#cases'
+            : '/#publications'
+      "
+      class="content-back"
+      ><ArrowIcon direction="left" /> {{ label }}</NuxtLink
+    >
     <h1>{{ data.title }}<span class="accent">.</span></h1>
     <p v-if="data.description || data.excerpt" class="content-lead">
       {{ data.description || data.excerpt }}
@@ -74,5 +86,8 @@ useSeoMeta({
         <p>{{ data.result }}</p></template
       >
     </div>
+    <NuxtLink class="button content-contact" to="/#contacts"
+      >Обсудить ситуацию <ArrowDownIcon
+    /></NuxtLink>
   </main>
 </template>

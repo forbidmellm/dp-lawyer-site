@@ -80,7 +80,7 @@ useSeoMeta({ title: 'Настройки сайта', robots: 'noindex, nofollow'
       </label>
       <fieldset>
         <legend>Фотография специалиста</legend>
-        <label
+        <label class="photo-empty-option"
           ><input v-model="form.photoId" type="radio" :value="null" /> Не
           выбрана</label
         >

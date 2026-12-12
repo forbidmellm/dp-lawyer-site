@@ -15,7 +15,7 @@
 
   --color-ink: #141416;
   --color-accent: #796542;
-  --surface-glass: rgb(255 255 255 / 84%);
+  --surface-glass: rgb(250 251 252 / 76%);
   --page-width: 1440px;
 }
 
@@ -73,11 +73,18 @@ button {
   min-height: 4.5rem;
   margin: auto;
   padding: 0.7rem 1.5rem;
-  border: 1px solid rgb(255 255 255 / 90%);
+  border: 1px solid rgb(255 255 255 / 95%);
   border-radius: 2rem;
-  background: var(--surface-glass);
-  box-shadow: 0 12px 40px rgb(22 26 30 / 10%);
-  backdrop-filter: blur(14px);
+  background: linear-gradient(
+    135deg,
+    rgb(255 255 255 / 88%),
+    rgb(228 233 235 / 72%)
+  );
+  box-shadow:
+    inset 0 1px 1px rgb(255 255 255 / 95%),
+    inset 0 -1px 0 rgb(138 148 153 / 18%),
+    0 16px 40px rgb(22 26 30 / 12%);
+  backdrop-filter: blur(14px) saturate(130%);
 }
 
 .navigation-brand {
@@ -112,8 +119,16 @@ button {
 .glass-card {
   border: 1px solid rgb(255 255 255 / 85%);
   border-radius: 1.75rem;
-  background: var(--surface-glass);
-  box-shadow: 0 18px 48px rgb(20 20 22 / 7%);
+  background: linear-gradient(
+    145deg,
+    rgb(255 255 255 / 94%),
+    rgb(238 242 243 / 78%) 62%,
+    rgb(221 227 229 / 80%)
+  );
+  box-shadow:
+    inset 0 1px 1px rgb(255 255 255 / 100%),
+    inset 1px 0 0 rgb(255 255 255 / 70%),
+    0 18px 48px rgb(20 20 22 / 8%);
 }
 
 .button {
@@ -129,6 +144,12 @@ button {
   font-weight: 600;
   gap: 2rem;
   white-space: nowrap;
+}
+
+.button-icon {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
 }
 
 @media (width <= 720px) {
@@ -342,14 +363,43 @@ button {
   position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-end;
   min-height: 17rem;
   padding: 2rem;
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease;
 }
 
-.card-number {
-  color: #6a6c6d;
-  font-size: 0.75rem;
+.practice-card:hover {
+  transform: translateY(-4px);
+  box-shadow:
+    inset 0 1px 1px white,
+    0 22px 50px rgb(20 20 22 / 13%);
+}
+
+.practice-arrow {
+  position: absolute;
+  top: 1.65rem;
+  right: 1.65rem;
+  display: grid;
+  width: 2.4rem;
+  height: 2.4rem;
+  place-items: center;
+  border: 1px solid rgb(255 255 255 / 90%);
+  border-radius: 50%;
+  background: rgb(255 255 255 / 50%);
+  box-shadow:
+    inset 0 1px 1px white,
+    0 4px 12px rgb(20 20 22 / 8%);
+}
+
+.practice-card-copy p {
+  max-width: 24rem;
+  margin-top: 0.8rem;
+  color: #4d5557;
+  font-size: 0.9rem;
+  line-height: 1.5;
 }
 
 .practice-card h3 {
@@ -360,25 +410,55 @@ button {
   line-height: 1.15;
 }
 
+#practice {
+  padding-bottom: clamp(3rem, 5vw, 5rem);
+}
+
 .about {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: clamp(3rem, 9vw, 10rem);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(3rem, 6vw, 7rem);
+  padding-top: clamp(3rem, 5vw, 5rem);
   align-items: center;
 }
 
 .about-visual {
+  position: relative;
   display: flex;
+  overflow: hidden;
   align-items: flex-end;
   min-height: 36rem;
   padding: 2rem;
   border-radius: 2rem;
   background: linear-gradient(145deg, #e0e2e1, #a8adad);
   color: #343838;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  line-height: 1.5;
+  font-size: clamp(1.1rem, 2vw, 1.65rem);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.3;
+}
+
+.about-visual-placeholder::before {
+  position: absolute;
+  top: 12%;
+  right: -12%;
+  width: 75%;
+  aspect-ratio: 1;
+  border: 1px solid rgb(255 255 255 / 65%);
+  border-radius: 50%;
+  background: linear-gradient(
+    145deg,
+    rgb(255 255 255 / 38%),
+    rgb(255 255 255 / 3%)
+  );
+  box-shadow:
+    inset 0 1px 5px rgb(255 255 255 / 60%),
+    0 25px 60px rgb(45 53 53 / 10%);
+  content: '';
+}
+
+.about-visual-placeholder span {
+  position: relative;
 }
 
 .about-copy h2 {
@@ -429,6 +509,39 @@ button {
   max-width: 18rem;
   color: #d3d5d3;
   line-height: 1.6;
+}
+
+.case-preview-list {
+  display: grid;
+  gap: 0.75rem;
+  width: min(100%, 25rem);
+}
+
+.case-preview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 1.15rem 1.25rem;
+  border: 1px solid rgb(255 255 255 / 22%);
+  border-radius: 1rem;
+  background: linear-gradient(
+    135deg,
+    rgb(255 255 255 / 14%),
+    rgb(255 255 255 / 4%)
+  );
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 18%);
+  line-height: 1.4;
+  transition: background 180ms ease;
+}
+
+.case-preview:hover {
+  background: rgb(255 255 255 / 18%);
+}
+
+.case-preview-all {
+  justify-self: start;
+  padding: 0.75rem 0;
 }
 
 .publication-empty {
@@ -527,6 +640,7 @@ button {
   .practice-card {
     min-height: 9rem;
     padding: 1.25rem;
+    padding-top: 3.75rem;
   }
 
   .practice-card h3 {
@@ -535,7 +649,7 @@ button {
   }
 
   .about-visual {
-    min-height: 25rem;
+    min-height: 18rem;
   }
 
   .dark-heading {
@@ -575,7 +689,7 @@ button {
 .content-list-item {
   display: flex;
   flex-direction: column;
-  min-height: 16rem;
+  min-height: 13rem;
   padding: 2rem;
 }
 
@@ -621,6 +735,10 @@ button {
   font-weight: 600;
 }
 
+.content-contact {
+  margin-top: 3rem;
+}
+
 .admin-panel {
   max-width: 40rem;
   padding: clamp(1.5rem, 5vw, 3rem);
@@ -641,6 +759,13 @@ button {
   display: grid;
   gap: 0.5rem;
   font-weight: 600;
+}
+
+.admin-form .photo-empty-option {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.75rem;
 }
 
 .admin-form input {
@@ -758,12 +883,16 @@ button {
   margin-top: 0.75rem;
 }
 
+.admin-form .photo-empty-option input {
+  width: auto;
+}
+
 .about-visual img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  min-height: 32rem;
   object-fit: cover;
-  border-radius: 1.25rem;
 }
 
 .contact-links {
@@ -836,6 +965,40 @@ button {
   gap: 1.2rem;
 }
 
+.form-result {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 1rem 1.15rem;
+  border: 1px solid rgb(255 255 255 / 82%);
+  border-radius: 1rem;
+  background: linear-gradient(
+    135deg,
+    rgb(255 255 255 / 18%),
+    rgb(255 255 255 / 8%)
+  );
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 20%);
+  color: #fff;
+}
+
+.form-result svg {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0.2rem;
+  border: 1px solid currentcolor;
+  border-radius: 50%;
+}
+
+.form-result p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.form-result:has(svg) {
+  border-color: rgb(210 235 220 / 55%);
+}
+
 .contact-form label {
   display: grid;
   gap: 0.4rem;
@@ -846,9 +1009,12 @@ button {
 .contact-form textarea {
   width: 100%;
   padding: 0.8rem;
-  border: 1px solid #aeb3b1;
-  border-radius: 0.6rem;
-  background: #fff;
+  border: 1px solid rgb(255 255 255 / 68%);
+  border-radius: 0.8rem;
+  background: linear-gradient(145deg, #fff, #e8eded);
+  box-shadow:
+    inset 0 1px 1px white,
+    0 6px 18px rgb(0 0 0 / 12%);
   color: #141416;
 }
 
@@ -870,8 +1036,33 @@ button {
   margin-top: 0.25rem;
 }
 
-.consent-link {
+.consent-copy {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.3rem;
+  color: #e5e8e7;
+}
+
+.consent-document-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: #fff;
+  font-weight: 650;
   text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 55%);
+  text-underline-offset: 0.2em;
+}
+
+.consent-document-link:hover {
+  color: #e8d9b8;
+  text-decoration-color: currentcolor;
+}
+
+.consent-policy-link {
+  color: #d3d9dc;
+  font-weight: 550;
 }
 
 .contact-submit {

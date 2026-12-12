@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import ContentList from '~/components/content/ContentList.vue'
+definePageMeta({
+  middleware: () => navigateTo('/#cases', { redirectCode: 301 }),
+})
 </script>
 
 <template>
-  <ContentList kind="cases" title="Судебная практика" />
+  <main />
 </template>

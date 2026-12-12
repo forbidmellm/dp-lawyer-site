@@ -10,7 +10,7 @@ useSeoMeta({ title: 'Управление сайтом', robots: 'noindex, nofol
   <main id="main-content" class="content-page page-width">
     <div class="admin-panel glass-card">
       <p class="eyebrow">УПРАВЛЕНИЕ САЙТОМ</p>
-      <h1>Администрирование</h1>
+      <h1>Управление сайтом</h1>
       <div class="admin-list">
         <NuxtLink class="admin-list-link" to="/admin/inquiries"
           >Обращения →</NuxtLink

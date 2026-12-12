@@ -1,7 +1,3 @@
 <script setup lang="ts">
-import ContentList from '~/components/content/ContentList.vue'
+await navigateTo('/#practice', { redirectCode: 301 })
 </script>
-
-<template>
-  <ContentList kind="practice" title="Практика" />
-</template>

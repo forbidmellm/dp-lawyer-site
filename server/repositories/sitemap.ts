@@ -7,7 +7,7 @@ export function sitemapPaths(
   db: BetterSQLite3Database,
   hasLegal: boolean,
 ): string[] {
-  const paths = ['/', '/practice', '/publications', '/cases']
+  const paths = ['/']
   if (hasLegal) paths.push('/privacy', '/consent')
   const add = (kind: string, rows: { slug: string }[]) => {
     if (paths.length + rows.length > maximumUrls)

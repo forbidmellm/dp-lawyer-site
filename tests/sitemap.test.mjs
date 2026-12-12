@@ -18,7 +18,12 @@ test('карта содержит только опубликованные ма
     insert.run('public', 'Public', 'PUBLISHED')
     insert.run('draft', 'Draft', 'DRAFT')
     insert.run('archived', 'Archived', 'ARCHIVED')
+    connection.sqlite
+      .prepare('INSERT INTO practice_areas (slug,title,status) VALUES (?,?,?)')
+      .run('sample', 'Sample', 'PUBLISHED')
     let paths = sitemapPaths(connection.db, false)
+    assert.ok(paths.includes('/practice/sample'))
+    assert.ok(!paths.includes('/practice'))
     assert.ok(paths.includes('/publications/public'))
     assert.ok(!paths.includes('/publications/draft'))
     assert.ok(!paths.includes('/publications/archived'))

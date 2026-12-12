@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ArrowIcon from '~/components/ui/ArrowIcon.vue'
 type Legal = { version: string }
 const { data: legalResponse } = await useFetch<{ document: Legal | null }>(
   '/api/legal',
@@ -13,6 +14,7 @@ const form = reactive({
 })
 const pending = ref(false)
 const result = ref('')
+const resultKind = ref<'success' | 'error'>('success')
 async function submit(): Promise<void> {
   if (!legal.value) return
   pending.value = true
@@ -22,6 +24,7 @@ async function submit(): Promise<void> {
       method: 'POST',
       body: { ...form, version: legal.value.version },
     })
+    resultKind.value = 'success'
     Object.assign(form, {
       name: '',
       contact: '',
@@ -31,6 +34,7 @@ async function submit(): Promise<void> {
     })
     result.value = 'Обращение отправлено.'
   } catch {
+    resultKind.value = 'error'
     result.value =
       'Не удалось отправить обращение. Проверьте поля и попробуйте позже.'
   } finally {
@@ -79,18 +83,32 @@ async function submit(): Promise<void> {
           v-model="form.consent"
           class="consent-input"
           type="checkbox"
-          required
-        /><span
-          >Даю отдельное
-          <NuxtLink to="/consent"
-            >согласие на обработку персональных данных</NuxtLink
-          >.
-          <NuxtLink class="consent-link" to="/privacy"
-            >Политика обработки данных</NuxtLink
-          >.</span
-        ></label
-      >
-      <p v-if="result" role="status">{{ result }}</p>
+          required /><span class="consent-copy"
+          ><span>Даю</span>
+          <NuxtLink class="consent-document-link" to="/consent" target="_blank"
+            >согласие на обработку персональных данных
+            <ArrowIcon /></NuxtLink></span
+      ></label>
+      <NuxtLink class="consent-document-link" to="/privacy" target="_blank"
+        >Политика обработки персональных данных <ArrowIcon
+      /></NuxtLink>
+      <div v-if="result" class="form-result" role="status" aria-live="polite">
+        <svg
+          v-if="resultKind === 'success'"
+          viewBox="0 0 24 24"
+          fill="none"
+          aria-hidden="true"
+        >
+          <path
+            d="m5 12 4 4L19 6"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+        <p>{{ result }}</p>
+      </div>
       <button class="button contact-submit" type="submit" :disabled="pending">
         {{ pending ? 'Отправка…' : 'Задать вопрос' }}
       </button>

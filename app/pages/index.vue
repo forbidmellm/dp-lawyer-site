@@ -2,6 +2,8 @@
 import type { z } from 'zod'
 import type { settingsSchema } from '~~/shared/schemas/settings'
 import ContactForm from '~/components/forms/ContactForm.vue'
+import ArrowDownIcon from '~/components/ui/ArrowDownIcon.vue'
+import ArrowIcon from '~/components/ui/ArrowIcon.vue'
 type Settings = z.infer<typeof settingsSchema>
 type Preview = {
   slug: string
@@ -66,15 +68,15 @@ useSeoMeta({
             правовых вопросов.
           </p>
           <a class="button" href="#contacts"
-            >Обсудить ситуацию <span aria-hidden="true">↗</span></a
-          >
+            >Обсудить ситуацию <ArrowDownIcon
+          /></a>
         </div>
       </div>
       <div class="hero-art" aria-hidden="true">
         <span>ПРАВО / ПОЗИЦИЯ / ЗАЩИТА</span>
       </div>
       <div class="hero-foot">
-        <span>ЮРИДИЧЕСКАЯ ПРАКТИКА</span><span>РОССИЯ ↓</span>
+        <span>ЮРИДИЧЕСКАЯ ПРАКТИКА</span>
       </div>
     </section>
 
@@ -84,7 +86,7 @@ useSeoMeta({
       aria-labelledby="practice-title"
     >
       <div class="section-heading">
-        <p class="eyebrow">01 / НАПРАВЛЕНИЯ</p>
+        <p class="eyebrow">НАПРАВЛЕНИЯ</p>
         <h2 id="practice-title">Практика<span class="accent">.</span></h2>
         <p>
           Правовые вопросы требуют внимательного подхода к деталям и
@@ -96,7 +98,7 @@ useSeoMeta({
       </p>
       <div v-else class="practice-grid">
         <NuxtLink
-          v-for="(practice, index) in practices"
+          v-for="practice in practices"
           :key="practice.slug"
           :to="`/practice/${practice.slug}`"
           class="practice-card glass-card"
@@ -107,8 +109,12 @@ useSeoMeta({
             :src="practice.image"
             :alt="practice.title"
             loading="lazy"
-          /><span class="card-number">0{{ index + 1 }}</span>
-          <h3>{{ practice.title }}</h3>
+          />
+          <span class="practice-arrow"><ArrowIcon /></span>
+          <div class="practice-card-copy">
+            <h3>{{ practice.title }}</h3>
+            <p v-if="practice.summary">{{ practice.summary }}</p>
+          </div>
         </NuxtLink>
       </div>
     </section>
@@ -118,7 +124,10 @@ useSeoMeta({
       class="section page-width about"
       aria-labelledby="about-title"
     >
-      <div class="about-visual">
+      <div
+        class="about-visual"
+        :class="{ 'about-visual-placeholder': !settings?.photoId }"
+      >
         <img
           v-if="settings?.photoId"
           :src="`/api/media/${settings.photoId}`"
@@ -128,7 +137,7 @@ useSeoMeta({
         >
       </div>
       <div class="about-copy">
-        <p class="eyebrow">02 / ОБО МНЕ</p>
+        <p class="eyebrow">ОБО МНЕ</p>
         <h2 id="about-title">
           Личная позиция.<br /><span class="muted">Правовая защита.</span>
         </h2>
@@ -153,7 +162,7 @@ useSeoMeta({
       aria-labelledby="cases-title"
     >
       <div class="page-width">
-        <p class="eyebrow">03 / СУДЕБНАЯ ПРАКТИКА</p>
+        <p class="eyebrow">СУДЕБНАЯ ПРАКТИКА</p>
         <div class="dark-heading">
           <h2 id="cases-title">
             За каждым делом —<br /><span class="dark-heading-muted"
@@ -163,13 +172,15 @@ useSeoMeta({
           <p v-if="!cases?.length">
             Материалы судебной практики пока не опубликованы.
           </p>
-          <div v-else>
-            <p v-for="item in cases" :key="item.slug">
-              <NuxtLink :to="`/cases/${item.slug}`"
-                >{{ item.title }} ↗</NuxtLink
-              >
-            </p>
-            <NuxtLink to="/cases">Все дела →</NuxtLink>
+          <div v-else class="case-preview-list">
+            <NuxtLink
+              v-for="item in cases"
+              :key="item.slug"
+              :to="`/cases/${item.slug}`"
+              class="case-preview"
+            >
+              <span>{{ item.title }}</span><ArrowIcon />
+            </NuxtLink>
           </div>
         </div>
       </div>
@@ -181,12 +192,11 @@ useSeoMeta({
       aria-labelledby="publications-title"
     >
       <div class="section-heading">
-        <p class="eyebrow">04 / ПУБЛИКАЦИИ</p>
+        <p class="eyebrow">ПУБЛИКАЦИИ</p>
         <h2 id="publications-title">
           Мысли о праве<span class="accent">.</span>
         </h2>
         <p v-if="!publications?.length">Публикации пока не добавлены.</p>
-        <NuxtLink v-else to="/publications">Все публикации →</NuxtLink>
       </div>
       <div v-if="publications?.length" class="content-list">
         <NuxtLink
@@ -216,11 +226,9 @@ useSeoMeta({
       aria-labelledby="contacts-title"
     >
       <div class="page-width">
-        <p class="eyebrow">05 / КОНТАКТЫ</p>
+        <p class="eyebrow">КОНТАКТЫ</p>
         <div class="contact-layout">
-          <h2 id="contacts-title">
-            Обсудим<br />вашу ситуацию<span class="accent">.</span>
-          </h2>
+          <h2 id="contacts-title">Обсудим<br />вашу ситуацию.</h2>
           <div>
             <p v-if="!settings?.phone && !settings?.telegram && !settings?.vk">
               Контактные данные и форма обращения будут доступны после их
@@ -234,13 +242,13 @@ useSeoMeta({
                 v-if="settings?.telegram"
                 :href="settings.telegram"
                 rel="noopener noreferrer"
-                >Telegram ↗</a
+                >Telegram <ArrowIcon /></a
               ><a
                 v-if="settings?.vk"
                 :href="settings.vk"
                 rel="noopener noreferrer"
-                >VK ↗</a
-              >
+                >VK <ArrowIcon
+              /></a>
             </div>
             <ContactForm /><span class="contact-label"
               >ПОДОПРИГОРА / ЮРИСТ</span
@@ -249,7 +257,7 @@ useSeoMeta({
         </div>
         <footer>
           <span>ПОДОПРИГОРА ДМИТРИЙ АНДРЕЕВИЧ</span
-          ><a href="#main-content">НАВЕРХ ↑</a>
+          ><a href="#main-content">НАВЕРХ <ArrowIcon direction="up" /></a>
         </footer>
       </div>
     </section>
