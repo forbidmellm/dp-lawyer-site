@@ -1,0 +1,6 @@
+node_modules
+.nuxt
+.output
+coverage
+server/db/migrations/meta
+package-lock.json

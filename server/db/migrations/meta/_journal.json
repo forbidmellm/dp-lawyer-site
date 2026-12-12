@@ -1,0 +1,48 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1797088163931,
+      "tag": "0000_amused_the_initiative",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1797090136350,
+      "tag": "0001_aspiring_multiple_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797090767513,
+      "tag": "0002_overjoyed_skullbuster",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797092097681,
+      "tag": "0003_sparkling_prima",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797092109375,
+      "tag": "0004_faithful_black_knight",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797094007576,
+      "tag": "0005_sharp_cerise",
+      "breakpoints": true
+    }
+  ]
+}

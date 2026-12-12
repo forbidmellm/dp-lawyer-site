@@ -1,0 +1,111 @@
+<script setup lang="ts">
+import type { z } from 'zod'
+import type { settingsSchema } from '~~/shared/schemas/settings'
+type Settings = z.infer<typeof settingsSchema>
+type Media = { id: string; url: string; size: number }
+const { data, error } = await useFetch<Settings>('/api/admin/settings')
+if (error.value || !data.value)
+  throw createError({
+    status: error.value?.status || 500,
+    statusText: 'Не удалось загрузить настройки',
+  })
+const form = reactive<Settings>({ ...data.value })
+const { data: media, refresh } = await useFetch<Media[]>('/api/admin/media')
+const message = ref('')
+const pending = ref(false)
+async function save(): Promise<void> {
+  pending.value = true
+  message.value = ''
+  try {
+    await $fetch('/api/admin/settings', { method: 'PUT', body: form })
+    message.value = 'Настройки сохранены.'
+  } catch {
+    message.value = 'Не удалось сохранить настройки. Проверьте поля.'
+  } finally {
+    pending.value = false
+  }
+}
+async function upload(event: Event): Promise<void> {
+  const target = event.target
+  if (!(target instanceof HTMLInputElement)) return
+  const file = target.files?.[0]
+  if (!file) return
+  message.value = ''
+  if (file.size > 5 * 1024 * 1024) {
+    message.value = 'Размер файла не должен превышать 5 МБ.'
+    return
+  }
+  pending.value = true
+  try {
+    await $fetch('/api/admin/media', {
+      method: 'POST',
+      body: file,
+      headers: { 'Content-Type': file.type || 'application/octet-stream' },
+    })
+    await refresh()
+    message.value = 'Изображение загружено.'
+  } catch {
+    message.value = 'Не удалось загрузить изображение.'
+  } finally {
+    target.value = ''
+    pending.value = false
+  }
+}
+useSeoMeta({ title: 'Настройки сайта', robots: 'noindex, nofollow' })
+</script>
+
+<template>
+  <main id="main-content" class="content-page page-width">
+    <NuxtLink to="/admin" class="content-back">← Управление</NuxtLink>
+    <h1>Настройки сайта</h1>
+    <form class="admin-form admin-edit" @submit.prevent="save">
+      <label>Имя<input v-model="form.fullName" maxlength="200" /></label
+      ><label>Слоган<input v-model="form.slogan" maxlength="200" /></label
+      ><label
+        >Биография<textarea v-model="form.biography" maxlength="10000" />
+      </label>
+      <label>Телефон<input v-model="form.phone" maxlength="30" /></label
+      ><label
+        >Telegram<input
+          v-model="form.telegram"
+          type="url"
+          placeholder="https://t.me/..." /></label
+      ><label
+        >VK<input v-model="form.vk" type="url" placeholder="https://vk.com/..."
+      /></label>
+      <label
+        >SEO-заголовок<input v-model="form.seoTitle" maxlength="200" /></label
+      ><label
+        >SEO-описание<textarea v-model="form.seoDescription" maxlength="500" />
+      </label>
+      <fieldset>
+        <legend>Фотография специалиста</legend>
+        <label
+          ><input v-model="form.photoId" type="radio" :value="null" /> Не
+          выбрана</label
+        >
+        <div class="media-grid">
+          <label v-for="item in media" :key="item.id"
+            ><input v-model="form.photoId" type="radio" :value="item.id" /><img
+              :src="item.url"
+              alt="Загруженное изображение"
+            /><span>{{ item.url }}</span></label
+          >
+        </div>
+      </fieldset>
+      <p v-if="message" role="status">{{ message }}</p>
+      <button class="button" type="submit" :disabled="pending">
+        Сохранить настройки
+      </button>
+    </form>
+    <div class="admin-edit media-upload">
+      <label
+        >Загрузить JPEG, PNG или WebP до 5 МБ<input
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          :disabled="pending"
+          @change="upload"
+      /></label>
+    </div>
+  </main>
+</template>
