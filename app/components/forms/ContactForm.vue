@@ -4,6 +4,8 @@ type Legal = { version: string }
 const { data: legalResponse } = await useFetch<{ document: Legal | null }>(
   '/api/legal',
 )
+const preview =
+  useRuntimeConfig().public.siteUrl.startsWith('http://') && !import.meta.dev
 const legal = computed(() => legalResponse.value?.document ?? null)
 const form = reactive({
   name: '',
@@ -45,7 +47,10 @@ async function submit(): Promise<void> {
 
 <template>
   <div class="contact-form-wrap">
-    <p v-if="!legal">
+    <p v-if="preview">
+      Форма обращения будет доступна после подключения HTTPS.
+    </p>
+    <p v-else-if="!legal">
       Форма обращения будет доступна после публикации документов об обработке
       данных.
     </p>

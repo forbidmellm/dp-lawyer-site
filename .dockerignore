@@ -6,3 +6,11 @@ node_modules
 .env.*
 data
 coverage
+.agents
+examples
+backups
+*.db*
+*.pem
+*.key
+.git*
+*.env

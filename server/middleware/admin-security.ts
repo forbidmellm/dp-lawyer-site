@@ -5,6 +5,20 @@ import {
 } from '../services/auth'
 
 export default defineEventHandler((event) => {
+  if (
+    process.env.APP_ORIGIN?.startsWith('http://') &&
+    process.env.NODE_ENV === 'production' &&
+    process.env.APP_ORIGIN !== 'http://localhost'
+  ) {
+    const pathname = decodeURIComponent(
+      getRequestURL(event).pathname,
+    ).toLowerCase()
+    if (
+      !['GET', 'HEAD'].includes(event.method) ||
+      /^\/(admin|api\/(admin|auth|inquiries))(\/|$)/.test(pathname)
+    )
+      throw createError({ statusCode: 403 })
+  }
   const path = getRequestURL(event).pathname.replace(/\/+$/, '') || '/'
   if (
     path === '/admin' ||

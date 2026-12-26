@@ -1,3 +1,18 @@
-:80 {
+{$SITE_ADDRESS::80} {
+    @private {
+        protocol http
+        path_regexp private (?i)^/(admin|api/(admin|auth|inquiries|health))(/|$)
+    }
+    respond @private 403
+    @write {
+        protocol http
+        not method GET HEAD
+    }
+    respond @write 403
+    @plain protocol http
+    reverse_proxy @plain app:3000 {
+        header_up -Cookie
+        header_up -Authorization
+    }
     reverse_proxy app:3000
 }

@@ -3,7 +3,7 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
 COPY package*.json ./
 ENV HUSKY=0
-RUN npm ci --ignore-scripts
+RUN --mount=type=cache,target=/root/.npm npm ci --ignore-scripts
 COPY . .
 RUN npm rebuild better-sqlite3 && npm run postinstall && npm run build
 RUN npm prune --omit=dev --ignore-scripts
@@ -18,6 +18,8 @@ COPY --from=build --chown=node:node /app/server/db ./server/db
 COPY --from=build --chown=node:node /app/server/services/auth-core.ts ./server/services/auth-core.ts
 COPY --from=build --chown=node:node /app/server/services/backup-core.ts ./server/services/backup-core.ts
 COPY --from=build --chown=node:node /app/scripts ./scripts
+RUN mkdir -p /data && chown node:node /data
+HEALTHCHECK --interval=10s --timeout=4s --start-period=15s --retries=3 CMD ["node", "-e", "fetch('http://127.0.0.1:3000/api/health',{redirect:'error'}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
 USER node
 EXPOSE 3000
 CMD ["node", ".output/server/index.mjs"]

@@ -22,7 +22,7 @@
 
 SQLite хранится в `data/database.db` по умолчанию; переменная `DATABASE_PATH` задаёт другой путь. `npm run db:generate` создаёт миграцию после изменения схемы, `npm run db:migrate` применяет её. Проверки работают с временной базой и не используют персональные данные.
 
-Для локального запуска через Compose подготовьте каталог `data`, доступный на запись пользователю контейнера с UID 1000, затем выполните `docker compose build`, `docker compose run --rm app node scripts/migrate.mjs` и `docker compose up -d`. Прокси доступен на порту 80, порт приложения наружу не опубликован. Текущий Caddyfile предназначен для локальной проверки; production-домен и TLS настраиваются отдельно. Перед обновлением производственной базы требуется резервная копия и проверка совместимости миграций.
+Для локального Compose выполните docker build -t dp-lawyer:local ., docker compose run --rm --no-deps migrate и docker compose up -d. Инструкции для VPS — в [руководстве](docs/operations.md).
 
 ## Первый администратор
 
