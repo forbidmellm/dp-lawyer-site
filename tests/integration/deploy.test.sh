@@ -71,13 +71,17 @@ cleanup() {
       docker compose -f /opt/podoprigora/compose.yml logs --no-color --tail 150 >&2
       docker ps -a --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" >&2
     fi
-    docker compose -f /opt/podoprigora/compose.yml down --volumes --remove-orphans
+    docker compose -f /opt/podoprigora/compose.yml down --volumes --remove-orphans || status=1
     while IFS= read -r candidate; do
       if [[ "$candidate" == "${project}_site_data" || "$candidate" =~ ^${project}_[0-9]{14}_[0-9a-f]{8}$ ]]; then
-        docker volume rm "$candidate"
+        docker volume rm "$candidate" || status=1
       fi
     done < <(docker volume ls -q --filter "name=$project")
-    docker image rm "$first_image" "$second_image" "$failure_image" >/dev/null 2>&1
+    for candidate in "$first_image" "$second_image" "$failure_image"; do
+      if docker image inspect "$candidate" >/dev/null 2>&1; then
+        docker image rm "$candidate" >/dev/null || status=1
+      fi
+    done
   fi
   return "$status"
 }
