@@ -6,3 +6,7 @@ node_modules/
 !.env.example
 data/
 coverage/
+*.age
+*.agekey
+backup.env
+release.env

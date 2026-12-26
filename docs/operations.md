@@ -40,7 +40,7 @@ sudo cat /etc/ssh/ssh_host_ed25519_key.pub
 sudo -i
 umask 077
 apt-get update
-apt-get install -y restic cron sudo
+apt-get install -y age gh jq cron sudo util-linux
 install -d -m 700 /etc/podoprigora
 install -d -m 755 /opt/podoprigora/infrastructure
 cd /opt/podoprigora
@@ -120,37 +120,141 @@ docker compose up -d --no-build --wait app
 
 ### Внешнее резервирование и восстановление
 
-Под root задайте отдельный внешний репозиторий restic и проверьте ключ сервера SFTP. Пример использует настроенный в /root/.ssh/config алиас backup-store с отдельным ключом и StrictHostKeyChecking yes. Храните пароль также вне VPS.
+Репозиторий `forbidmellm/dp-lawyer-backups` должен быть приватным и иметь хотя бы один коммит в основной ветке (при необходимости создайте README через GitHub). Отключите Actions в репозитории копий. Используйте отдельный fine-grained PAT с Resource owner forbidmellm, Only select repositories → dp-lawyer-backups, Contents: Read and write и автоматическим Metadata: Read. Доступ нужен для создания, скачивания и удаления релизов и тегов. Проверьте срок действия PAT. Ключ SSH деплоя и токен GHCR для резервирования не используются.
 
-```bash
-cd /opt/podoprigora
-umask 077
-openssl rand -base64 36 > /etc/podoprigora/restic-password
-printf 'RESTIC_REPOSITORY=sftp:backup-store:/backups/podoprigora\nRESTIC_PASSWORD_FILE=/etc/podoprigora/restic-password\n' > /etc/podoprigora/backup.env
-set -a
-. /etc/podoprigora/backup.env
-. ./release.env
-set +a
-export COMPOSE_PROJECT_NAME=podoprigora
-restic init
-sh infrastructure/backup.sh
-restic snapshots
-restic check
-install -m 644 /tmp/infrastructure/dp-lawyer-backup /etc/cron.d/dp-lawyer-backup
-systemctl enable --now cron
+#### Windows, PowerShell
+
+Для Debian 13 с age 1.2.1 нужен обычный получатель X25519 вида age1 и ещё 58 символов. Используем совместимый генератор 1.2.1. Не используйте гибридный age1pq с этой версией сервера. Выполняйте вне проекта в защищённом локальном каталоге. Сохраните вторую копию закрытого ключа на отдельном зашифрованном носителе. Приватный ключ не передавайте на VPS, GitHub или в CI.
+
+```powershell
+$vault = Join-Path $env:LOCALAPPDATA 'PodoprigoraBackup'
+New-Item -ItemType Directory -Force $vault | Out-Null
+icacls $vault /inheritance:r /grant:r "$([System.Security.Principal.WindowsIdentity]::GetCurrent().Name):(OI)(CI)F"
+$zip = Join-Path $vault 'age.zip'
+Invoke-WebRequest https://github.com/FiloSottile/age/releases/download/v1.2.1/age-v1.2.1-windows-amd64.zip -OutFile $zip
+Expand-Archive $zip -DestinationPath $vault -Force
+$keygen = Join-Path $vault 'age/age-keygen.exe'
+$age = Join-Path $vault 'age/age.exe'
+& $age --version
+$key = Join-Path $vault 'lawyer.agekey'
+& $keygen -o $key
+$recipient = & $keygen -y $key
+if ($recipient -cnotmatch '^age1[a-z0-9]{58}$') { throw 'Проверьте тип ключа' }
+$recipient
+scp infrastructure/backup.sh infrastructure/dp-lawyer-backup podovps:/tmp/
+ssh podovps
 ```
 
-Инициализацию выполняйте только для нового репозитория. При восстановлении используйте исходный пароль. Ежедневно в 03:00 по времени VPS сохраняются 7 дневных, 4 недельных и 3 месячных копии. Проверяйте возраст последнего снимка и ежемесячно выполняйте восстановление в изолированное место.
+Повторно используйте сохранённый ключ через -y. Генерация новой пары не позволит читать прежние копии. Для обновления уже установленного сервера достаточно двух файлов из команды scp. При первоначальной подготовке ставьте cron только после проверки восстановления.
+
+#### Debian 13, настройка под root
 
 ```bash
-stage=$(mktemp -d)
-restic restore latest --tag dp-lawyer --target "$stage"
+sudo -i
+set -eu
+umask 077
+cd /opt/podoprigora
+apt-get update
+apt-get install -y age gh jq cron util-linux
+age --version
+gh --version
+gh release delete --help | grep cleanup-tag
+install -d -m 700 /etc/podoprigora
+install -o root -g root -m 755 /tmp/backup.sh infrastructure/backup.sh
+bash -n infrastructure/backup.sh
+test -s release.env
+read -rp 'Открытый ключ age1: ' recipient
+[[ $recipient =~ ^age1[a-z0-9]{58}$ ]]
+read -rsp 'Отдельный fine-grained PAT: ' token
+echo
+[[ $token =~ ^github_pat_[A-Za-z0-9_]+$ ]]
+cfg=$(mktemp /etc/podoprigora/backup.env.XXXXXXXX)
+printf 'AGE_RECIPIENT=%s\nBACKUP_TOKEN=%s\n' "$recipient" "$token" > "$cfg"
+unset token
+chmod 600 "$cfg"
+mv -f "$cfg" /etc/podoprigora/backup.env
+env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/root /bin/bash /opt/podoprigora/infrastructure/backup.sh
+```
+
+Файл /opt/podoprigora/release.env создаётся успешным выпуском и содержит SITE_IMAGE и DATA_VOLUME. При отсутствии файла дождитесь согласованного первого выпуска. При настройке со старой версией убедитесь, что образ содержит scripts/backup.mjs. Скрипт читает состояние под общей блокировкой с deploy.sh и экспортирует обе переменные для Compose. База и медиа попадают в закрытый временный каталог, архив tar.gz передаётся потоком в age. В черновик попадает только .tar.gz.age размером менее 2 ГиБ. После повторного скачивания и сверки SHA-256 скрипт публикует релиз и запускает ротацию. При ошибке проверьте черновики вручную. После аварийного отключения проверьте незавершённые временные каталоги. Запишите строку Verified с хешем отдельно от GitHub.
+
+Для проверки совместимости и первого восстановления возьмите тег и SHA-256 из вывода VPS. На Windows в том же PowerShell из корня проекта используйте локальный GitHub CLI с доступом на чтение и Docker Desktop. Выполняйте на диске с шифрованием. Закрытый ключ читает только локальный age. В PowerShell используйте файл для двоичного вывода.
+
+```powershell
+$repo = 'forbidmellm/dp-lawyer-backups'
+gh auth status
+gh release list -R $repo --limit 15
+$tag = Read-Host 'Тег dp-lawyer-YYYYMMDDTHHMMSSZ'
+if ($tag -cnotmatch '^dp-lawyer-[0-9]{8}T[0-9]{6}Z$') { throw 'Неверный тег' }
+$expected = Read-Host 'SHA256 из журнала Verified'
+$work = Join-Path $vault ([guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory $work | Out-Null
+$file = "$tag.tar.gz.age"
+gh release download $tag -R $repo -p $file -D $work
+$encrypted = Join-Path $work $file
+if ((Get-FileHash $encrypted -Algorithm SHA256).Hash -ne $expected) { throw 'SHA256 не совпадает' }
+$tarball = Join-Path $work 'snapshot.tar.gz'
+& $age -d -i $key -o $tarball $encrypted
+if ($LASTEXITCODE) { throw 'Ошибка age' }
+tar -tzf $tarball
+if ($LASTEXITCODE) { throw 'Ошибка архива' }
+tar -xzf $tarball -C $work
+if ($LASTEXITCODE) { throw 'Ошибка распаковки' }
+node scripts/backup.mjs restore "$work/site" "$work/recovered"
+if ($LASTEXITCODE) { throw 'Ошибка проверки SQLite или медиа' }
+Get-ChildItem "$work/recovered"
+```
+
+Для последующих восстановлений в новом сеансе задайте $vault, $key и $age как в первом блоке. Можно повторно скачать релиз, получив ожидаемую сумму командой gh release view $tag -R $repo --json body --jq .body (сумма из того же источника проверяет передачу, независимую проверку даёт сохранённый журнал). Возвращать данные на сервер следует только по SSH. Для тренировки достаточно успешного локального восстановления. После проверки удалите временный каталог $work с открытыми данными.
+
+#### Включение расписания после приёмки
+
+```bash
+sudo install -o root -g root -m 644 /tmp/dp-lawyer-backup /etc/cron.d/dp-lawyer-backup
+sudo systemctl enable --now cron
+timedatectl
+sudo journalctl -u cron --since today
+```
+
+Ежедневно в 03:00 по времени VPS. Скрипт оставляет последнюю копию за каждый из 7 последних представленных дней, 4 ISO-недель и 3 месяцев UTC. Одна копия может занимать несколько позиций. Удаляются только опубликованные штатные релизы с именем и тегом dp-lawyer-YYYYMMDDTHHMMSSZ и единственным соответствующим вложением, вместе с их тегами. Проверьте доступность удаления в настройках репозитория. Следите за возрастом последнего релиза, сроком PAT, свободным местом и ежемесячно повторяйте восстановление. Сохраните старые внешние копии до завершения приёмки.
+
+#### Восстановление на VPS в новый том
+
+При необходимости перенесите проверенный каталог site по SSH из PowerShell. Доступ к распакованным данным ограничьте владельцем.
+
+```powershell
+$remoteStage = ssh podovps 'umask 077 && mktemp -d'
+if ($remoteStage -notmatch '^/tmp/tmp\.[a-zA-Z0-9]+$') { throw 'Проверьте временный путь' }
+scp -r "$work/site" "podovps:$remoteStage/"
+$remoteStage
+```
+
+Под root на сервере выберите образ, совместимый с восстановленной схемой. Выполняйте при приостановленных выпусках.
+
+```bash
+set -eu
+cd /opt/podoprigora
+exec 9>/run/lock/podoprigora.lock
+flock -w 600 9
+export COMPOSE_PROJECT_NAME=podoprigora
+set -a
+. ./release.env
+set +a
+read -rp 'Каталог из PowerShell: ' stage
+[[ $stage =~ ^/tmp/tmp\.[A-Za-z0-9]+$ ]]
+test -f "$stage/site/manifest.json"
 chown -R 1000:1000 "$stage"
 recovered="podoprigora_restore_$(date +%s)"
 docker volume create "$recovered"
 docker run --rm --network none -v "$stage:/snapshot:ro" -v "$recovered:/data" "$SITE_IMAGE" node scripts/backup.mjs restore /snapshot/site /data/restored
-docker run --rm --network none -v "$recovered:/data" "$SITE_IMAGE" sh -ec 'cp -a /data/restored/. /data/'
-docker run --rm --network none -v "$recovered:/data" "$SITE_IMAGE" node scripts/migrate.mjs
+docker run --rm --network none -v "$recovered:/data" "$SITE_IMAGE" sh -ec 'cp -a /data/restored/. /data/ && rm -r /data/restored'
+DATA_VOLUME="$recovered" docker compose run --rm --no-deps -T migrate
+docker compose stop app
+cp release.env release.before-restore
+sed -i "s/^DATA_VOLUME=.*/DATA_VOLUME=$recovered/" release.env
+export DATA_VOLUME="$recovered"
+docker compose up -d --no-build --wait app
+flock -u 9
 ```
 
-Для переключения после проверки остановите app, сохраните release.env, задайте DATA_VOLUME равным имени восстановленного тома в release.env и экспортируйте его. Выполните docker compose up -d --no-build --wait app. Сохраните прежний том до приёмки.
+Проверьте страницы и изображения. При ошибке верните release.before-restore в release.env, заново экспортируйте состояние через set -a и выполните docker compose up -d --no-build --wait app. Сохраните прежний том до приёмки. Удалите расшифрованные временные файлы на обеих машинах после восстановления.

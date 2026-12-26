@@ -14,3 +14,7 @@ backups
 *.key
 .git*
 *.env
+*.age
+*.agekey
+backup.env
+release.env
