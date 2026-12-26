@@ -23,7 +23,7 @@ services:
   caddy:
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-:80}
-    image: caddy:2
+    image: caddy:2.10.2
     logging: *logs
     ports:
       - '80:80'
