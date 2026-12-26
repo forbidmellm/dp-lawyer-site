@@ -258,3 +258,27 @@ flock -u 9
 ```
 
 Проверьте страницы и изображения. При ошибке верните release.before-restore в release.env, заново экспортируйте состояние через set -a и выполните docker compose up -d --no-build --wait app. Сохраните прежний том до приёмки. Удалите расшифрованные временные файлы на обеих машинах после восстановления.
+
+### Интеграционный тест деплоя
+
+Тест запускает реальный `infrastructure/deploy.sh` в отдельном контейнере с уникальным Compose-проектом и тестовыми томами. Проверяются первый выпуск, обновление, ошибка миграции и восстановление SQLite, uploads и `release.env`. Для pull используется локальный тестовый тег, без обращения к production-реестру. При ошибке тест выводит состояние и логи до очистки. В CI используется отдельный GitHub-hosted runner, без production-секретов.
+
+Для локального запуска из корня проекта требуется Docker Engine и доступ к сети для установки bash и util-linux в `docker:27-cli` и получения Caddy. Тест использует Docker socket, поэтому выполняйте его только в доверенной локальной среде.
+
+Linux:
+
+```bash
+docker build -t dp-lawyer:integration .
+docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+  -v "$PWD:/repo:ro" -e TEST_APP_IMAGE=dp-lawyer:integration \
+  docker:27-cli sh -ec 'apk add --no-cache bash util-linux >/dev/null && bash /repo/tests/integration/deploy.test.sh'
+```
+
+Windows PowerShell с Docker Desktop:
+
+```powershell
+docker build -t dp-lawyer:integration .
+docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "${PWD}:/repo:ro" -e TEST_APP_IMAGE=dp-lawyer:integration docker:27-cli sh -ec 'apk add --no-cache bash util-linux >/dev/null && bash /repo/tests/integration/deploy.test.sh'
+```
+
+При штатном завершении и обрабатываемой ошибке тест удаляет созданные им контейнеры, сеть, тома и тестовые теги образов. При принудительном завершении Docker или хоста проверьте оставшиеся ресурсы с префиксом `deploytest` вручную. Исходный образ `dp-lawyer:integration` сохраняется для повторного запуска.

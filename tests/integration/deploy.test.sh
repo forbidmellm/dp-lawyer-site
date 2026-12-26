@@ -61,19 +61,29 @@ WRAPPER
 chmod 755 /tmp/deploy-test-bin/docker
 export PATH="/tmp/deploy-test-bin:$PATH"
 cleanup() {
+  local status=$?
   set +e
   if [[ "$COMPOSE_PROJECT_NAME" =~ ^deploytest[0-9a-f]{32}$ ]]; then
-    export SITE_IMAGE="$TEST_IMAGE" DATA_VOLUME="${COMPOSE_PROJECT_NAME}_site_data"
+    export SITE_IMAGE="$TEST_IMAGE" DATA_VOLUME="${DATA_VOLUME:-${COMPOSE_PROJECT_NAME}_site_data}"
+    if (( status != 0 )); then
+      echo "Integration test failed (exit $status). Compose status and logs:" >&2
+      docker compose -f /opt/podoprigora/compose.yml ps -a >&2
+      docker compose -f /opt/podoprigora/compose.yml logs --no-color --tail 150 >&2
+      docker ps -a --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" >&2
+    fi
     docker compose -f /opt/podoprigora/compose.yml down --volumes --remove-orphans
     while IFS= read -r candidate; do
-      if [[ "$candidate" =~ ^${project}_[0-9]{14}_[0-9a-f]{8}$ ]]; then
+      if [[ "$candidate" == "${project}_site_data" || "$candidate" =~ ^${project}_[0-9]{14}_[0-9a-f]{8}$ ]]; then
         docker volume rm "$candidate"
       fi
     done < <(docker volume ls -q --filter "name=$project")
-    docker image rm "$first_image" "$second_image" "$failure_image" >/dev/null
+    docker image rm "$first_image" "$second_image" "$failure_image" >/dev/null 2>&1
   fi
+  return "$status"
 }
 trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 "$REAL_DOCKER" image tag "$TEST_APP_IMAGE" "$TEST_IMAGE"
 bash /opt/podoprigora/deploy.sh "$sha"
 cd /opt/podoprigora
