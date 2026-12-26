@@ -11,11 +11,15 @@ export COMPOSE_PROJECT_NAME="$project"
 sha=1111111111111111111111111111111111111111
 second_sha=2222222222222222222222222222222222222222
 failure_sha=3333333333333333333333333333333333333333
+health_sha=4444444444444444444444444444444444444444
+recovery_sha=5555555555555555555555555555555555555555
 repo="ghcr.io/testowner/$project"
 export TEST_IMAGE="$repo:$sha"
 first_image="$TEST_IMAGE"
 second_image="$repo:$second_sha"
 failure_image="$repo:$failure_sha"
+health_image="$repo:$health_sha"
+recovery_image="$repo:$recovery_sha"
 export REAL_DOCKER
 REAL_DOCKER=$(command -v docker)
 mkdir -p /opt/podoprigora /etc/podoprigora /tmp/deploy-test-bin
@@ -77,13 +81,14 @@ cleanup() {
         docker volume rm "$candidate" || status=1
       fi
     done < <(docker volume ls -q --filter "name=$project")
-    for candidate in "$first_image" "$second_image" "$failure_image"; do
+    for candidate in "$first_image" "$second_image" "$failure_image" "$health_image" "$recovery_image"; do
       if docker image inspect "$candidate" >/dev/null 2>&1; then
         docker image rm "$candidate" >/dev/null || status=1
       fi
     done
   fi
-  return "$status"
+  trap - EXIT
+  exit "$status"
 }
 trap cleanup EXIT
 trap 'exit 130' INT
@@ -164,3 +169,49 @@ container=$(docker compose ps -q app)
 [[ $(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Name}}{{end}}{{end}}' "$container") == "$DATA_VOLUME" ]]
 docker compose exec -T app node -e "const fs=require('node:fs');const D=require('better-sqlite3');const db=new D('/data/database.db',{readonly:true,fileMustExist:true});const row=db.prepare('select value from app_metadata where key=?').get('integration-update');const media=db.prepare('select filename,size from media_files where id=?').get('integration-id');if(row?.value!=='preserved-value'||media?.filename!=='integration-test.webp'||media?.size!==15||fs.readFileSync('/data/uploads/integration-test.webp','utf8')!=='preserved-image'||db.pragma('integrity_check',{simple:true})!=='ok')process.exit(1);db.close()"
 echo "PASS failed migration: previous image, SQLite, uploads and release.env restored"
+
+# The migration completes and changes data, but the new image never becomes healthy.
+cat > /tmp/deploy-test-image/migrate.mjs <<'MIGRATION'
+import './migrate-original.mjs'
+import { writeFileSync } from 'node:fs'
+import Database from 'better-sqlite3'
+const db = new Database('/data/database.db')
+db.prepare('update app_metadata set value = ? where key = ?').run('health-migration-value', 'integration-update')
+db.close()
+writeFileSync('/data/uploads/integration-test.webp', 'health-migration-image')
+console.log('PASS health scenario migration completed')
+MIGRATION
+printf 'FROM %s\nUSER root\nRUN cp /app/scripts/migrate.mjs /app/scripts/migrate-original.mjs\nCOPY migrate.mjs /app/scripts/migrate.mjs\nHEALTHCHECK --interval=1s --timeout=1s --start-period=0s --retries=1 CMD exit 1\nUSER node\n' "$second_image" > /tmp/deploy-test-image/Dockerfile
+docker build -t "$health_image" /tmp/deploy-test-image
+before_health_volume="$DATA_VOLUME"
+export TEST_IMAGE="$health_image"
+if bash /opt/podoprigora/deploy.sh "$health_sha"; then
+  echo 'Expected healthcheck failure' >&2
+  exit 1
+fi
+docker run --rm --network none -v "$before_health_volume:/data" "$second_image" node -e "const fs=require('node:fs');const D=require('better-sqlite3');const db=new D('/data/database.db',{readonly:true});if(db.prepare('select value from app_metadata where key=?').get('integration-update')?.value!=='health-migration-value'||fs.readFileSync('/data/uploads/integration-test.webp','utf8')!=='health-migration-image')process.exit(1);db.close()"
+set -a
+source release.env
+set +a
+[[ "$SITE_IMAGE" == "$second_image" && "$DATA_VOLUME" != "$before_health_volume" ]]
+container=$(docker compose ps -q app)
+[[ $(docker inspect -f '{{.State.Running}} {{.State.Health.Status}}' "$container") == 'true healthy' ]]
+[[ $(docker inspect -f '{{.Image}}' "$container") == $(docker image inspect -f '{{.Id}}' "$second_image") ]]
+[[ $(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Name}}{{end}}{{end}}' "$container") == "$DATA_VOLUME" ]]
+docker compose exec -T app node -e "const fs=require('node:fs');const D=require('better-sqlite3');const db=new D('/data/database.db',{readonly:true});if(db.prepare('select value from app_metadata where key=?').get('integration-update')?.value!=='preserved-value'||fs.readFileSync('/data/uploads/integration-test.webp','utf8')!=='preserved-image'||db.pragma('integrity_check',{simple:true})!=='ok')process.exit(1);db.close()"
+echo 'PASS failed healthcheck: previous image, SQLite, uploads and release.env restored'
+
+printf 'FROM %s\nLABEL integration.release=recovery\n' "$second_image" > /tmp/deploy-test-image/Dockerfile
+docker build -t "$recovery_image" /tmp/deploy-test-image
+export TEST_IMAGE="$recovery_image"
+bash /opt/podoprigora/deploy.sh "$recovery_sha"
+set -a
+source release.env
+set +a
+[[ "$SITE_IMAGE" == "$recovery_image" && "$PREVIOUS_IMAGE" == "$second_image" ]]
+container=$(docker compose ps -q app)
+[[ $(docker inspect -f '{{.State.Running}} {{.State.Health.Status}}' "$container") == 'true healthy' ]]
+[[ $(docker inspect -f '{{.Image}}' "$container") == $(docker image inspect -f '{{.Id}}' "$recovery_image") ]]
+[[ $(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Name}}{{end}}{{end}}' "$container") == "$DATA_VOLUME" ]]
+docker compose exec -T app node -e "const fs=require('node:fs');const D=require('better-sqlite3');const db=new D('/data/database.db',{readonly:true});if(db.prepare('select value from app_metadata where key=?').get('integration-update')?.value!=='preserved-value'||fs.readFileSync('/data/uploads/integration-test.webp','utf8')!=='preserved-image')process.exit(1);db.close()"
+echo 'PASS deployment after rollback: new image and restored data retained'
