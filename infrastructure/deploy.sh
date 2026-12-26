@@ -34,11 +34,18 @@ if [[ -n $old ]]; then
 fi
 rollback() {
   trap - ERR
-  dc stop app || exit 1
+  if ! dc stop app; then
+    echo 'Failed to stop the new application; release state is unchanged' >&2
+    exit 1
+  fi
   if [[ -n $old ]]; then
     export SITE_IMAGE="$old" DATA_VOLUME="$snapshot"
-    sed -i "s/^DATA_VOLUME=.*/DATA_VOLUME=$snapshot/" "$state"
-    dc up -d --no-build --wait --wait-timeout 90 app
+    if dc up -d --no-build --wait --wait-timeout 90 app; then
+      printf 'SITE_IMAGE=%s\nDATA_VOLUME=%s\nPREVIOUS_IMAGE=%s\nPREVIOUS_VOLUME=%s\n' "$old" "$snapshot" "$previous" "${PREVIOUS_VOLUME:-}" > "$state.tmp"
+      mv -f "$state.tmp" "$state"
+    else
+      echo 'Rollback failed; release state is unchanged' >&2
+    fi
   fi
   exit 1
 }
@@ -46,6 +53,7 @@ trap rollback ERR
 export SITE_IMAGE="$next"
 dc run --rm --no-deps -T migrate
 dc up -d --no-build --wait --wait-timeout 90 app caddy
+dc exec -T app node -e "fetch('http://caddy/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 printf 'SITE_IMAGE=%s
 DATA_VOLUME=%s
 PREVIOUS_IMAGE=%s
