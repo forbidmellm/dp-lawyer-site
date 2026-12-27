@@ -39,7 +39,7 @@ jobs:
             -v /var/run/docker.sock:/var/run/docker.sock \
             -v "$GITHUB_WORKSPACE:/repo:ro" \
             -e TEST_APP_IMAGE=dp-lawyer:integration \
-            docker:27-cli sh -ec 'apk add --no-cache bash util-linux >/dev/null && bash /repo/tests/integration/deploy.test.sh'
+            docker:27-cli sh -ec 'apk add --no-cache bash util-linux >/dev/null && bash /repo/tests/integration/cleanup-logic.test.sh && bash /repo/tests/integration/deploy.test.sh'
   image:
     needs: [quality, integration]
     runs-on: ubuntu-latest
