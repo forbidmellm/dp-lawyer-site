@@ -14,6 +14,57 @@ import {
   emptySettings,
 } from '../server/repositories/settings.ts'
 import { settingsSchema } from '../shared/schemas/settings.ts'
+import { formatPhone, isValidPhone } from '../shared/phone.ts'
+
+test('российские и международные номера форматируются без потери цифр', () => {
+  for (const value of [
+    '89000000000',
+    '79000000000',
+    '+7 (900) 000-00-00',
+    '9000000000',
+  ]) {
+    assert.equal(formatPhone(value), '+7 (900) 000-00-00')
+  }
+  assert.equal(formatPhone('8'), '+7')
+  assert.equal(formatPhone('8900'), '+7 (900)')
+  assert.equal(formatPhone('+442079460000'), '+442079460000')
+  assert.equal(isValidPhone(formatPhone('+442079460000')), true)
+  assert.equal(isValidPhone(formatPhone('8900000')), false)
+  assert.equal(isValidPhone(formatPhone('890000000001')), false)
+  assert.equal(formatPhone('890000000001').replace(/\D/g, ''), '790000000001')
+  assert.equal(
+    settingsSchema.safeParse({ ...emptySettings, phone: '8900000' }).success,
+    false,
+  )
+})
+
+test('ссылки VK и Instagram с параметрами нормализуются безопасно', () => {
+  const parsed = settingsSchema.parse({
+    ...emptySettings,
+    vk: 'https://vk.ru/example_user?from=share',
+    instagram: 'https://www.instagram.com/example.user/?utm_source=qr#profile',
+  })
+  assert.equal(parsed.vk, 'https://vk.ru/example_user')
+  assert.equal(parsed.instagram, 'https://instagram.com/example.user')
+  for (const vk of [
+    'https://vk.ru.evil.invalid/example',
+    'https://vk.ru@evil.invalid/example',
+    'https://vk.ru:444/example',
+    'https://vk.ru/example/other',
+  ]) {
+    assert.equal(
+      settingsSchema.safeParse({ ...emptySettings, vk }).success,
+      false,
+    )
+  }
+  assert.equal(
+    settingsSchema.safeParse({
+      ...emptySettings,
+      instagram: 'https://instagram.com.evil.invalid/example?x=1',
+    }).success,
+    false,
+  )
+})
 
 test('миграция сохраняет существующие контакты', () => {
   const directory = mkdtempSync(join(tmpdir(), 'site-migration-'))
