@@ -880,7 +880,30 @@ button {
 
 .media-upload input {
   display: block;
+  max-width: 100%;
   margin-top: 0.75rem;
+}
+
+.media-upload input::file-selector-button {
+  min-height: 3rem;
+  padding: 0.7rem 1.3rem;
+  border: 1px solid var(--color-ink);
+  border-radius: 999px;
+  margin-right: 1rem;
+  background: var(--color-ink);
+  color: white;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.media-upload input:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 3px;
+}
+
+.media-upload input:disabled::file-selector-button {
+  cursor: wait;
+  opacity: 0.55;
 }
 
 .admin-form .photo-empty-option input {

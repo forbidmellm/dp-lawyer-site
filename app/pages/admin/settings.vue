@@ -12,6 +12,7 @@ if (error.value || !data.value)
 const form = reactive<Settings>({ ...data.value })
 const { data: media, refresh } = await useFetch<Media[]>('/api/admin/media')
 const message = ref('')
+const uploadMessage = ref('')
 const pending = ref(false)
 const errors = ref<Record<string, string>>({})
 function formatPhone(): void {
@@ -53,9 +54,10 @@ async function upload(event: Event): Promise<void> {
   if (!(target instanceof HTMLInputElement)) return
   const file = target.files?.[0]
   if (!file) return
-  message.value = ''
+  uploadMessage.value = ''
   if (file.size > 5 * 1024 * 1024) {
-    message.value = 'Размер файла не должен превышать 5 МБ.'
+    uploadMessage.value = 'Размер файла не должен превышать 5 МБ.'
+    target.value = ''
     return
   }
   pending.value = true
@@ -66,9 +68,10 @@ async function upload(event: Event): Promise<void> {
       headers: { 'Content-Type': file.type || 'application/octet-stream' },
     })
     await refresh()
-    message.value = 'Изображение загружено.'
+    uploadMessage.value =
+      'Изображение загружено. Выберите его выше и сохраните настройки.'
   } catch {
-    message.value = 'Не удалось загрузить изображение.'
+    uploadMessage.value = 'Не удалось загрузить изображение.'
   } finally {
     target.value = ''
     pending.value = false
@@ -174,12 +177,13 @@ useSeoMeta({ title: 'Настройки сайта', robots: 'noindex, nofollow'
     </form>
     <div class="admin-edit media-upload">
       <label
-        >Загрузить JPEG, PNG или WebP до 5 МБ<input
+        >Фотография: JPEG, PNG или WebP до 5 МБ<input
           type="file"
           accept="image/jpeg,image/png,image/webp"
           :disabled="pending"
           @change="upload"
       /></label>
+      <p v-if="uploadMessage" role="status">{{ uploadMessage }}</p>
     </div>
   </main>
 </template>
