@@ -89,9 +89,9 @@ useSeoMeta({ title: 'Администраторы', robots: 'noindex, nofollow' 
 </script>
 
 <template>
-  <main id="main-content" class="content-page page-width">
+  <main id="main-content" class="content-page page-width admin-users">
     <NuxtLink to="/admin" class="content-back">← Управление</NuxtLink>
-    <h1>Администраторы</h1>
+    <h1 class="admin-users-title">Администраторы</h1>
     <p v-if="message" role="status">{{ message }}</p>
     <div class="inquiry-list">
       <article
@@ -182,3 +182,25 @@ useSeoMeta({ title: 'Администраторы', robots: 'noindex, nofollow' 
     </section>
   </main>
 </template>
+
+<style scoped>
+.admin-users .admin-users-title {
+  font-size: clamp(2rem, 7vw, 4rem);
+  overflow-wrap: anywhere;
+}
+
+.admin-users .inquiry-list,
+.admin-users .admin-form {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.admin-users .inquiry-card h2 {
+  overflow-wrap: anywhere;
+}
+
+.admin-users .button {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+}
+</style>
