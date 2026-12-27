@@ -229,7 +229,7 @@ useSeoMeta({
         <p class="eyebrow">КОНТАКТЫ</p>
         <div class="contact-layout">
           <h2 id="contacts-title">Обсудим<br />вашу ситуацию.</h2>
-          <div>
+          <div class="contact-details">
             <p
               v-if="
                 !settings?.phone &&
