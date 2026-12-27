@@ -230,7 +230,15 @@ useSeoMeta({
         <div class="contact-layout">
           <h2 id="contacts-title">Обсудим<br />вашу ситуацию.</h2>
           <div>
-            <p v-if="!settings?.phone && !settings?.telegram && !settings?.vk">
+            <p
+              v-if="
+                !settings?.phone &&
+                !settings?.telegram &&
+                !settings?.vk &&
+                !settings?.max &&
+                !settings?.instagram
+              "
+            >
               Контактные данные и форма обращения будут доступны после их
               настройки.
             </p>
@@ -247,7 +255,17 @@ useSeoMeta({
                 v-if="settings?.vk"
                 :href="settings.vk"
                 rel="noopener noreferrer"
-                >VK <ArrowIcon
+                >VK <ArrowIcon /></a
+              ><a
+                v-if="settings?.max"
+                :href="settings.max"
+                rel="noopener noreferrer"
+                >MAX <ArrowIcon /></a
+              ><a
+                v-if="settings?.instagram"
+                :href="settings.instagram"
+                rel="noopener noreferrer"
+                >Instagram <ArrowIcon
               /></a>
             </div>
             <ContactForm /><span class="contact-label"
