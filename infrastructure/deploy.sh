@@ -15,6 +15,7 @@ if [[ -f $state ]]; then
 fi
 old=${SITE_IMAGE:-}
 previous=${PREVIOUS_IMAGE:-}
+previous_volume=${PREVIOUS_VOLUME:-}
 volume=${DATA_VOLUME:-${COMPOSE_PROJECT_NAME}_site_data}
 next="$IMAGE_REPO:$1"
 docker pull "$next"
@@ -28,7 +29,11 @@ if [[ -n $old ]]; then
   dc stop app
   trap 'dc up -d --no-build --no-deps app' ERR
   snapshot="${COMPOSE_PROJECT_NAME}_$(date -u +%Y%m%d%H%M%S)_${1:0:8}"
-  docker volume create "$snapshot" >/dev/null
+  if docker volume inspect "$snapshot" >/dev/null 2>&1; then
+    echo "Snapshot already exists: $snapshot" >&2
+    false
+  fi
+  docker volume create --label "ru.podoprigora.snapshot=$COMPOSE_PROJECT_NAME" "$snapshot" >/dev/null
   docker run --rm --network none -v "$volume:/source:ro" -v "$snapshot:/data" "$old" sh -ec 'test -s /source/database.db && cp -a /source/. /data/'
   docker run --rm --network none -v "$snapshot:/data" "$old" node -e "const db=require('better-sqlite3')('/data/database.db',{fileMustExist:true});if(db.pragma('integrity_check',{simple:true})!=='ok')process.exit(1)"
 fi
@@ -72,6 +77,18 @@ PREVIOUS_VOLUME=%s
 ' "$next" "$volume" "$old" "${snapshot:-}" > "$state.tmp"
 mv "$state.tmp" "$state"
 trap - ERR
-if [[ -n $previous && $previous != "$old" && $previous != "$next" ]]; then
-  docker image rm "$previous" || echo 'Previous image retained' >&2
+# Only the previously recorded rollback snapshot is eligible. Old unlabeled
+# snapshots and artifacts from failed deployments require manual inspection.
+if [[ -n $previous_volume && $previous_volume != "$volume" && $previous_volume != "${snapshot:-}" && $previous_volume =~ ^${COMPOSE_PROJECT_NAME}_[0-9]{14}_[0-9a-f]{8}$ ]]; then
+  if [[ $(docker volume inspect -f '{{ index .Labels "ru.podoprigora.snapshot" }}' "$previous_volume" 2>/dev/null) == "$COMPOSE_PROJECT_NAME" ]]; then
+    docker volume rm "$previous_volume" >/dev/null || echo "Snapshot retained: $previous_volume" >&2
+  fi
+fi
+if [[ -n $previous && $previous != "$old" && $previous != "$next" && $previous == "$IMAGE_REPO:"* ]]; then
+  previous_tag=${previous#"$IMAGE_REPO:"}
+  if [[ $previous_tag =~ ^[0-9a-f]{40}$ ]]; then
+    if users=$(docker ps -aq --filter "ancestor=$previous") && [[ -z $users ]]; then
+      docker image rm "$previous" >/dev/null || echo "Image retained: $previous" >&2
+    fi
+  fi
 fi
