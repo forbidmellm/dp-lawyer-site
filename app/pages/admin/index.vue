@@ -12,6 +12,12 @@ useSeoMeta({ title: 'Управление сайтом', robots: 'noindex, nofol
       <p class="eyebrow">УПРАВЛЕНИЕ САЙТОМ</p>
       <h1>Управление сайтом</h1>
       <div class="admin-list">
+        <NuxtLink class="admin-list-link" to="/admin/users"
+          >Администраторы →</NuxtLink
+        >
+        <NuxtLink class="admin-list-link" to="/admin/change-password"
+          >Сменить пароль →</NuxtLink
+        >
         <NuxtLink class="admin-list-link" to="/admin/inquiries"
           >Обращения →</NuxtLink
         ><NuxtLink class="admin-list-link" to="/admin/legal"

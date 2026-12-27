@@ -36,5 +36,9 @@ export default defineEventHandler(async (event) => {
     maxAge: 43200,
   })
   setResponseHeader(event, 'Cache-Control', 'no-store')
-  return { authenticated: true }
+  return {
+    authenticated: true,
+    mustChangePassword:
+      getAuthService().getSession(token)?.mustChangePassword ?? false,
+  }
 })

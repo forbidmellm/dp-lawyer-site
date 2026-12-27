@@ -111,6 +111,8 @@ container=$(docker compose ps -q app)
 [[ $(docker inspect -f '{{.State.Running}} {{.State.Health.Status}}' "$container") == 'true healthy' ]]
 docker compose exec -T app node -e "const fs=require('node:fs');const D=require('better-sqlite3');if(!fs.existsSync('/data/database.db'))process.exit(1);const db=new D('/data/database.db',{readonly:true,fileMustExist:true});if(db.pragma('integrity_check',{simple:true})!=='ok')process.exit(1);if(!db.prepare(\"select 1 from sqlite_master where type='table' and name='practice_areas'\").get())process.exit(1);db.close()"
 echo "PASS first deployment: running, healthy, SQLite and release.env verified"
+docker compose exec -T -e ADMIN_USERNAME=integration-admin -e ADMIN_PASSWORD=integration-password-1 app node scripts/create-admin.mjs
+docker compose exec -T app node --input-type=module < /repo/tests/integration/admin-http.mjs
 
 # Store representative database and media content through the running app.
 docker compose exec -T app node -e "const fs=require('node:fs');const D=require('better-sqlite3');const db=new D('/data/database.db');db.prepare('insert into app_metadata (key,value) values (?,?)').run('integration-update','preserved-value');fs.mkdirSync('/data/uploads',{recursive:true});fs.writeFileSync('/data/uploads/integration-test.webp','preserved-image');db.prepare('insert into media_files (id,filename,size,created_at) values (?,?,?,?)').run('integration-id','integration-test.webp',15,'2026-01-01');db.close()"
