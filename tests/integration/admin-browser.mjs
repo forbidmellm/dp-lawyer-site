@@ -115,6 +115,7 @@ try {
     ignoreHTTPSErrors: true,
   })
   await page.goto(`${origin}/admin/login`)
+  await page.waitForLoadState('networkidle')
   await page.locator('[name=username]').fill('browser-admin')
   await page.locator('[name=password]').fill('browser-password-1')
   await page.getByRole('button', { name: 'Войти' }).click()
@@ -146,6 +147,32 @@ try {
     await page.getByLabel('Instagram', { exact: true }).inputValue(),
     'https://instagram.com/example.user',
   )
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto(`${origin}/`)
+    const instagram = page.getByRole('link', { name: 'Instagram', exact: true })
+    const disclosure = page.locator('#instagram-disclosure')
+    assert.equal(
+      await instagram.getAttribute('aria-describedby'),
+      'instagram-disclosure',
+    )
+    assert.equal(await instagram.locator('sup').innerText(), '*')
+    assert.equal(await disclosure.isVisible(), true)
+    assert.match(await disclosure.innerText(), /Meta Platforms Inc\./)
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+      true,
+    )
+  }
+  await page.goto(`${origin}/admin/settings`)
+  await page.getByLabel('Instagram', { exact: true }).fill('')
+  await page.getByRole('button', { name: 'Сохранить настройки' }).click()
+  await page.getByText('Настройки сохранены.').waitFor()
+  await page.goto(`${origin}/`)
+  assert.equal(await page.locator('#instagram-disclosure').count(), 0)
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(`${origin}/admin`)
   await page.getByRole('link', { name: 'Администраторы' }).click()
   await page.getByLabel('Логин').fill('browser-second')
