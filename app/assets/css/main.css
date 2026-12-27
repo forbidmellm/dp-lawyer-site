@@ -643,6 +643,10 @@ button {
     opacity: 0.3;
   }
 
+  .hero-art span {
+    display: none;
+  }
+
   .hero-bottom {
     align-items: flex-start;
     flex-direction: column;
