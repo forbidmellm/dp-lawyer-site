@@ -76,6 +76,8 @@ cleanup() {
       docker ps -a --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" >&2
     fi
     docker compose -f /opt/podoprigora/compose.yml down --volumes --remove-orphans || status=1
+    docker rm -f "${project}_image_guard" >/dev/null 2>&1 || true
+    docker volume rm "${project}_manual" >/dev/null 2>&1 || true
     while IFS= read -r candidate; do
       if [[ "$candidate" == "${project}_site_data" || "$candidate" =~ ^${project}_[0-9]{14}_[0-9a-f]{8}$ ]]; then
         docker volume rm "$candidate" || status=1
@@ -128,6 +130,10 @@ set +a
 [[ "$PREVIOUS_IMAGE" == "$first_image" ]]
 [[ "$PREVIOUS_VOLUME" =~ ^${project}_[0-9]{14}_[0-9a-f]{8}$ ]]
 docker volume inspect "$PREVIOUS_VOLUME" >/dev/null
+[[ $(docker volume inspect -f '{{ index .Labels "ru.podoprigora.snapshot" }}' "$PREVIOUS_VOLUME") == "$project" ]]
+old_snapshot="$PREVIOUS_VOLUME"
+docker volume create "${project}_manual" >/dev/null
+docker create --name "${project}_image_guard" "$first_image" >/dev/null
 container=$(docker compose ps -q app)
 [[ -n "$container" && "$container" != "$first_container" ]]
 [[ $(docker inspect -f '{{.State.Running}} {{.State.Health.Status}}' "$container") == 'true healthy' ]]
@@ -152,6 +158,8 @@ if bash /opt/podoprigora/deploy.sh "$failure_sha"; then
   echo 'Expected migration failure' >&2
   exit 1
 fi
+docker volume inspect "$old_snapshot" >/dev/null
+docker volume inspect "${project}_manual" >/dev/null
 
 # Confirm the injected migration did run and changed the original volume.
 docker run --rm --network none -v "${project}_site_data:/data" "$second_image" node -e "const fs=require('node:fs');const D=require('better-sqlite3');const db=new D('/data/database.db',{readonly:true});if(db.prepare('select value from app_metadata where key=?').get('integration-update')?.value!=='damaged-value'||fs.readFileSync('/data/uploads/integration-test.webp','utf8')!=='damaged-image')process.exit(1);db.close()"
@@ -189,6 +197,7 @@ if bash /opt/podoprigora/deploy.sh "$health_sha"; then
   echo 'Expected healthcheck failure' >&2
   exit 1
 fi
+docker volume inspect "$old_snapshot" >/dev/null
 docker run --rm --network none -v "$before_health_volume:/data" "$second_image" node -e "const fs=require('node:fs');const D=require('better-sqlite3');const db=new D('/data/database.db',{readonly:true});if(db.prepare('select value from app_metadata where key=?').get('integration-update')?.value!=='health-migration-value'||fs.readFileSync('/data/uploads/integration-test.webp','utf8')!=='health-migration-image')process.exit(1);db.close()"
 set -a
 source release.env
@@ -209,6 +218,12 @@ set -a
 source release.env
 set +a
 [[ "$SITE_IMAGE" == "$recovery_image" && "$PREVIOUS_IMAGE" == "$second_image" ]]
+docker volume inspect "$DATA_VOLUME" "$PREVIOUS_VOLUME" "${project}_manual" >/dev/null
+if docker volume inspect "$old_snapshot" >/dev/null 2>&1; then
+  echo 'Obsolete labeled rollback snapshot was not removed' >&2
+  exit 1
+fi
+docker image inspect "$first_image" >/dev/null
 container=$(docker compose ps -q app)
 [[ $(docker inspect -f '{{.State.Running}} {{.State.Health.Status}}' "$container") == 'true healthy' ]]
 [[ $(docker inspect -f '{{.Image}}' "$container") == $(docker image inspect -f '{{.Id}}' "$recovery_image") ]]
