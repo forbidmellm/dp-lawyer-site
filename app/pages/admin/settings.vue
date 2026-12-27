@@ -62,14 +62,15 @@ async function upload(event: Event): Promise<void> {
   }
   pending.value = true
   try {
-    await $fetch('/api/admin/media', {
+    const uploaded = await $fetch<Media>('/api/admin/media', {
       method: 'POST',
       body: file,
       headers: { 'Content-Type': file.type || 'application/octet-stream' },
     })
     await refresh()
+    form.photoId = uploaded.id
     uploadMessage.value =
-      'Изображение загружено. Выберите его выше и сохраните настройки.'
+      'Изображение загружено и выбрано. Сохраните настройки, чтобы оно появилось на сайте.'
   } catch {
     uploadMessage.value = 'Не удалось загрузить изображение.'
   } finally {
