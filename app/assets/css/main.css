@@ -901,6 +901,23 @@ button {
   font-size: 1.1rem;
 }
 
+.contact-link {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.contact-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+}
+
+img.contact-icon {
+  filter: invert(1);
+}
+
 .content-list-item img,
 .content-image {
   width: 100%;
