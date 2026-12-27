@@ -183,6 +183,7 @@ useSeoMeta({ title: 'Настройки сайта', robots: 'noindex, nofollow'
           :disabled="pending"
           @change="upload"
       /></label>
+      <p v-if="!uploadMessage">Загрузка начнётся сразу после выбора файла.</p>
       <p v-if="uploadMessage" role="status">{{ uploadMessage }}</p>
     </div>
   </main>

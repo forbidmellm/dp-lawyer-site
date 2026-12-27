@@ -880,8 +880,10 @@ button {
 
 .media-upload input {
   display: block;
+  width: 100%;
   max-width: 100%;
   margin-top: 0.75rem;
+  font-size: 0;
 }
 
 .media-upload input::file-selector-button {
@@ -893,6 +895,7 @@ button {
   background: var(--color-ink);
   color: white;
   cursor: pointer;
+  font-size: 1rem;
   font-weight: 600;
 }
 
