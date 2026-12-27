@@ -17,6 +17,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run quality
+      - name: Build for browser integration test
+        run: node scripts/run-without-warnings.mjs node_modules/nuxt/bin/nuxt.mjs build
+      - name: Test administrator interface in browser
+        run: node tests/integration/admin-browser.mjs
   integration:
     needs: quality
     runs-on: ubuntu-latest
