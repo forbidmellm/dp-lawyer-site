@@ -226,9 +226,8 @@ useSeoMeta({
       aria-labelledby="contacts-title"
     >
       <div class="page-width">
-        <p class="eyebrow">КОНТАКТЫ</p>
         <div class="contact-layout">
-          <h2 id="contacts-title">Обсудим<br />вашу ситуацию.</h2>
+          <h2 id="contacts-title">Обсудим вашу ситуацию.</h2>
           <div class="contact-details">
             <p
               v-if="
@@ -239,8 +238,7 @@ useSeoMeta({
                 !settings?.instagram
               "
             >
-              Контактные данные и форма обращения будут доступны после их
-              настройки.
+              Контактные данные будут доступны после их настройки.
             </p>
             <div v-else class="contact-links">
               <a
@@ -304,10 +302,9 @@ useSeoMeta({
                   aria-hidden="true" />Instagram <ArrowIcon
               /></a>
             </div>
-            <ContactForm /><span class="contact-label"
-              >ПОДОПРИГОРА / ЮРИСТ</span
-            >
+            <span class="contact-label">ПОДОПРИГОРА / ЮРИСТ</span>
           </div>
+          <ContactForm class="contact-inquiry" />
         </div>
         <footer>
           <span>ПОДОПРИГОРА ДМИТРИЙ АНДРЕЕВИЧ</span
