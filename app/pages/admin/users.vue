@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { passwordPolicyError } from '../../../shared/password-policy'
 type AdminUser = {
   id: number
   username: string
@@ -21,6 +22,11 @@ const resetPassword = ref('')
 const message = ref('')
 const pending = ref(false)
 async function createUser(): Promise<void> {
+  const policyError = passwordPolicyError(password.value)
+  if (policyError) {
+    message.value = policyError
+    return
+  }
   pending.value = true
   message.value = ''
   try {
@@ -67,6 +73,11 @@ function selectReset(id: number | null): void {
 }
 async function resetUserPassword(): Promise<void> {
   if (resetId.value === null) return
+  const policyError = passwordPolicyError(resetPassword.value)
+  if (policyError) {
+    message.value = policyError
+    return
+  }
   pending.value = true
   message.value = ''
   try {
@@ -137,8 +148,6 @@ useSeoMeta({ title: 'Администраторы', robots: 'noindex, nofollow' 
                 type="password"
                 autocomplete="new-password"
                 required
-                minlength="12"
-                maxlength="72"
             /></label>
             <button type="submit" class="button" :disabled="pending">
               Сохранить временный пароль
@@ -168,12 +177,10 @@ useSeoMeta({ title: 'Администраторы', robots: 'noindex, nofollow' 
             type="password"
             autocomplete="new-password"
             required
-            minlength="12"
-            maxlength="72"
         /></label>
         <p>
           Логин: латинские буквы, цифры, точка, дефис или подчёркивание. Пароль:
-          от 12 до 72 байт UTF-8.
+          не менее 12 символов и не более 72 байт UTF-8.
         </p>
         <button type="submit" class="button" :disabled="pending">
           Добавить

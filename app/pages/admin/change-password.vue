@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { passwordPolicyError } from '../../../shared/password-policy'
 const currentPassword = ref('')
 const password = ref('')
 const confirmation = ref('')
@@ -6,8 +7,17 @@ const errorMessage = ref('')
 const pending = ref(false)
 async function submit(): Promise<void> {
   errorMessage.value = ''
+  const policyError = passwordPolicyError(password.value)
+  if (policyError) {
+    errorMessage.value = policyError
+    return
+  }
   if (password.value !== confirmation.value) {
     errorMessage.value = 'Новые пароли не совпадают.'
+    return
+  }
+  if (password.value === currentPassword.value) {
+    errorMessage.value = 'Новый пароль совпадает с текущим.'
     return
   }
   pending.value = true
@@ -56,8 +66,6 @@ useSeoMeta({ title: 'Смена пароля', robots: 'noindex, nofollow' })
             type="password"
             autocomplete="new-password"
             required
-            minlength="12"
-            maxlength="72"
         /></label>
         <label
           >Повторите новый пароль<input
@@ -65,10 +73,8 @@ useSeoMeta({ title: 'Смена пароля', robots: 'noindex, nofollow' })
             type="password"
             autocomplete="new-password"
             required
-            minlength="12"
-            maxlength="72"
         /></label>
-        <p>От 12 до 72 байт UTF-8.</p>
+        <p>Не менее 12 символов и не более 72 байт UTF-8.</p>
         <p v-if="errorMessage" role="alert">{{ errorMessage }}</p>
         <button class="button" type="submit" :disabled="pending">
           Сохранить

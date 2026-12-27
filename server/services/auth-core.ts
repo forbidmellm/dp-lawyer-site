@@ -1,13 +1,19 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { compare, hash } from 'bcryptjs'
-import { and, eq, gt, lte, sql } from 'drizzle-orm'
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
-import { adminSessions, adminUsers } from '../db/schema.ts'
-
-export class RateLimitError extends Error {}
-export class AdminConflictError extends Error {}
-export class AdminNotFoundError extends Error {}
-export class InvalidCredentialsError extends Error {}
+import { createAdminAuthRepository } from '../repositories/admin-auth.ts'
+import { passwordPolicyError } from '../../shared/password-policy.ts'
+import {
+  AdminNotFoundError,
+  InvalidCredentialsError,
+  RateLimitError,
+} from './auth-errors.ts'
+export {
+  AdminConflictError,
+  AdminNotFoundError,
+  InvalidCredentialsError,
+  RateLimitError,
+} from './auth-errors.ts'
 
 const sessionDurationMs = 12 * 60 * 60 * 1000
 const attemptWindowMs = 15 * 60 * 1000
@@ -23,8 +29,7 @@ function tokenHash(token: string): string {
 function validateCredentials(username: string, password: string): void {
   if (
     !/^[a-zA-Z0-9._-]{3,64}$/.test(username) ||
-    Buffer.byteLength(password, 'utf8') < 12 ||
-    Buffer.byteLength(password, 'utf8') > 72
+    passwordPolicyError(password) !== null
   )
     throw new InvalidCredentialsError('Invalid credentials')
 }
@@ -35,10 +40,12 @@ export function createAuthService(
   db: BetterSQLite3Database,
   now: () => number = Date.now,
 ) {
-  const attempts = new Map<string, Window>()
+  const repository = createAdminAuthRepository(db)
+  const loginAttempts = new Map<string, Window>()
+  const passwordAttempts = new Map<string, Window>()
   let globalWindow: Window = { count: 0, started: 0 }
 
-  function checkRateLimit(username: string): void {
+  function checkRateLimit(attempts: Map<string, Window>, key: string): void {
     const current = now()
     if (
       !globalWindow.started ||
@@ -50,12 +57,12 @@ export function createAuthService(
     }
     if (globalWindow.count >= maxGlobalAttempts)
       throw new RateLimitError('Rate limited')
-    let entry = attempts.get(username)
+    let entry = attempts.get(key)
     if (!entry) {
       if (attempts.size >= maxTrackedLogins)
         throw new RateLimitError('Rate limited')
       entry = { count: 0, started: current }
-      attempts.set(username, entry)
+      attempts.set(key, entry)
     }
     if (entry.count >= maxAttempts) throw new RateLimitError('Rate limited')
     entry.count++
@@ -68,180 +75,73 @@ export function createAuthService(
   ): Promise<void> {
     validateCredentials(username, password)
     const passwordHash = await hash(password, 12)
-    db.transaction((tx) => {
-      if (tx.select({ id: adminUsers.id }).from(adminUsers).get())
-        throw new AdminConflictError('Administrator already exists')
-      tx.insert(adminUsers)
-        .values({ username, passwordHash, createdAt: now() })
-        .run()
-    })
+    repository.create(username, passwordHash, now(), true)
   }
 
   async function createUser(username: string, password: string): Promise<void> {
     validateCredentials(username, password)
     const passwordHash = await hash(password, 12)
-    db.transaction((tx) => {
-      if (
-        tx
-          .select({ id: adminUsers.id })
-          .from(adminUsers)
-          .where(eq(adminUsers.username, username))
-          .get()
-      )
-        throw new AdminConflictError('Username already exists')
-      tx.insert(adminUsers)
-        .values({
-          username,
-          passwordHash,
-          mustChangePassword: true,
-          createdAt: now(),
-        })
-        .run()
-    })
+    repository.create(username, passwordHash, now(), false)
   }
 
   async function login(
     username: string,
     password: string,
   ): Promise<string | null> {
-    checkRateLimit(username)
-    const user = db
-      .select()
-      .from(adminUsers)
-      .where(eq(adminUsers.username, username))
-      .get()
+    checkRateLimit(loginAttempts, username)
+    const user = repository.findByUsername(username)
     const valid = await compare(password, user?.passwordHash ?? dummyHash)
     if (!user || !user.isActive || !valid) return null
-    attempts.delete(username)
+    loginAttempts.delete(username)
     const token = randomBytes(32).toString('base64url')
-    return db.transaction((tx) => {
-      const currentUser = tx
-        .select()
-        .from(adminUsers)
-        .where(eq(adminUsers.id, user.id))
-        .get()
-      if (
-        !currentUser ||
-        !currentUser.isActive ||
-        currentUser.passwordHash !== user.passwordHash
-      )
-        return null
-      tx.delete(adminSessions).where(lte(adminSessions.expiresAt, now())).run()
-      tx.insert(adminSessions)
-        .values({
-          tokenHash: tokenHash(token),
-          userId: user.id,
-          expiresAt: now() + sessionDurationMs,
-        })
-        .run()
-      return token
-    })
+    const currentTime = now()
+    return repository.createSession(
+      user.id,
+      user.passwordHash,
+      tokenHash(token),
+      currentTime,
+      currentTime + sessionDurationMs,
+    )
+      ? token
+      : null
   }
 
   function getSession(token: string | undefined) {
     if (!token || !/^[a-zA-Z0-9_-]{43}$/.test(token)) return null
-    return (
-      db
-        .select({
-          id: adminUsers.id,
-          username: adminUsers.username,
-          mustChangePassword: adminUsers.mustChangePassword,
-        })
-        .from(adminSessions)
-        .innerJoin(adminUsers, eq(adminSessions.userId, adminUsers.id))
-        .where(
-          and(
-            eq(adminSessions.tokenHash, tokenHash(token)),
-            gt(adminSessions.expiresAt, now()),
-            eq(adminUsers.isActive, true),
-          ),
-        )
-        .get() ?? null
-    )
+    return repository.getSession(tokenHash(token), now())
   }
   function isAuthenticated(token: string | undefined): boolean {
     return getSession(token) !== null
   }
   function logout(token: string | undefined): void {
-    if (token)
-      db.delete(adminSessions)
-        .where(eq(adminSessions.tokenHash, tokenHash(token)))
-        .run()
+    if (token) repository.deleteSession(tokenHash(token))
   }
-  function listUsers() {
-    return db
-      .select({
-        id: adminUsers.id,
-        username: adminUsers.username,
-        isActive: adminUsers.isActive,
-        mustChangePassword: adminUsers.mustChangePassword,
-        createdAt: adminUsers.createdAt,
-      })
-      .from(adminUsers)
-      .orderBy(adminUsers.id)
-      .all()
-  }
-  function setActive(id: number, active: boolean): void {
-    db.transaction((tx) => {
-      const target = tx
-        .select()
-        .from(adminUsers)
-        .where(eq(adminUsers.id, id))
-        .get()
-      if (!target) throw new AdminNotFoundError('Administrator not found')
-      if (!active && target.isActive) {
-        const result = tx
-          .select({ count: sql<number>`count(*)` })
-          .from(adminUsers)
-          .where(eq(adminUsers.isActive, true))
-          .get()
-        if (!result || result.count <= 1)
-          throw new AdminConflictError('Cannot disable last administrator')
-      }
-      tx.update(adminUsers)
-        .set({ isActive: active })
-        .where(eq(adminUsers.id, id))
-        .run()
-      if (!active)
-        tx.delete(adminSessions).where(eq(adminSessions.userId, id)).run()
-    })
-  }
+  const listUsers = repository.listUsers
+  const setActive = repository.setActive
   async function resetPassword(id: number, password: string): Promise<void> {
-    const target = db
-      .select()
-      .from(adminUsers)
-      .where(eq(adminUsers.id, id))
-      .get()
+    const target = repository.findById(id)
     if (!target) throw new AdminNotFoundError('Administrator not found')
     validateCredentials(target.username, password)
     const passwordHash = await hash(password, 12)
-    db.transaction((tx) => {
-      if (
-        !tx
-          .select({ id: adminUsers.id })
-          .from(adminUsers)
-          .where(eq(adminUsers.id, id))
-          .get()
-      )
-        throw new AdminNotFoundError('Administrator not found')
-      tx.update(adminUsers)
-        .set({ passwordHash, mustChangePassword: true })
-        .where(eq(adminUsers.id, id))
-        .run()
-      tx.delete(adminSessions).where(eq(adminSessions.userId, id)).run()
-    })
+    repository.resetPassword(id, passwordHash)
+  }
+  async function recoverAdministrator(
+    username: string,
+    password: string,
+  ): Promise<void> {
+    validateCredentials(username, password)
+    const user = repository.findByUsername(username)
+    if (!user) throw new AdminNotFoundError('Administrator not found')
+    const passwordHash = await hash(password, 12)
+    repository.recoverAdministrator(user.id, username, passwordHash)
   }
   async function changePassword(
     id: number,
     current: string,
     password: string,
   ): Promise<void> {
-    checkRateLimit(`password:${String(id)}`)
-    const target = db
-      .select()
-      .from(adminUsers)
-      .where(eq(adminUsers.id, id))
-      .get()
+    checkRateLimit(passwordAttempts, String(id))
+    const target = repository.findById(id)
     if (
       !target ||
       !target.isActive ||
@@ -252,22 +152,8 @@ export function createAuthService(
     if (await compare(password, target.passwordHash))
       throw new InvalidCredentialsError('Password must be different')
     const passwordHash = await hash(password, 12)
-    db.transaction((tx) => {
-      const result = tx
-        .update(adminUsers)
-        .set({ passwordHash, mustChangePassword: false })
-        .where(
-          and(
-            eq(adminUsers.id, id),
-            eq(adminUsers.passwordHash, target.passwordHash),
-            eq(adminUsers.isActive, true),
-          ),
-        )
-        .run()
-      if (result.changes !== 1) throw new AdminConflictError('Account changed')
-      tx.delete(adminSessions).where(eq(adminSessions.userId, id)).run()
-    })
-    attempts.delete(`password:${String(id)}`)
+    repository.changePassword(id, target.passwordHash, passwordHash)
+    passwordAttempts.delete(String(id))
   }
   return {
     createAdministrator,
@@ -279,6 +165,7 @@ export function createAuthService(
     listUsers,
     setActive,
     resetPassword,
+    recoverAdministrator,
     changePassword,
   }
 }

@@ -132,6 +132,19 @@ assert.equal(
 )
 const reset = await login('second', 'integration-password-4')
 assert.equal(reset.mustChangePassword, true)
+res = await request(`/api/admin/users/${secondId}/password`, {
+  method: 'PUT',
+  cookie: first.cookie,
+  body: { password: 'я'.repeat(37) },
+})
+assert.equal(res.status, 400)
+res = await request(`/api/admin/users/${secondId}/password`, {
+  method: 'PUT',
+  cookie: first.cookie,
+  body: { password: 'я'.repeat(36) },
+})
+assert.equal(res.status, 200)
+assert.equal((await login('second', 'я'.repeat(36))).mustChangePassword, true)
 console.log(
   'PASS multiple administrators: HTTP, Origin, temporary password and session revocation',
 )

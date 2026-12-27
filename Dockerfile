@@ -16,6 +16,9 @@ COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/package.json ./package.json
 COPY --from=build --chown=node:node /app/server/db ./server/db
 COPY --from=build --chown=node:node /app/server/services/auth-core.ts ./server/services/auth-core.ts
+COPY --from=build --chown=node:node /app/server/services/auth-errors.ts ./server/services/auth-errors.ts
+COPY --from=build --chown=node:node /app/server/repositories/admin-auth.ts ./server/repositories/admin-auth.ts
+COPY --from=build --chown=node:node /app/shared/password-policy.ts ./shared/password-policy.ts
 COPY --from=build --chown=node:node /app/server/services/backup-core.ts ./server/services/backup-core.ts
 COPY --from=build --chown=node:node /app/scripts ./scripts
 RUN mkdir -p /data && chown node:node /data

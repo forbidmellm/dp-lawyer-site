@@ -117,9 +117,11 @@ try {
   await page.waitForURL('**/admin')
   await page.getByRole('link', { name: 'Администраторы' }).click()
   await page.getByLabel('Логин').fill('browser-second')
-  await page
-    .getByLabel('Временный пароль', { exact: true })
-    .fill('browser-password-2')
+  const temporaryPassword = page.getByLabel('Временный пароль', { exact: true })
+  await temporaryPassword.fill('я'.repeat(37))
+  await page.getByRole('button', { name: 'Добавить' }).click()
+  await page.getByText('Пароль не должен превышать 72 байта UTF-8.').waitFor()
+  await temporaryPassword.fill('я'.repeat(36))
   await page.getByRole('button', { name: 'Добавить' }).click()
   await page.getByRole('heading', { name: 'browser-second' }).waitFor()
   const mobileOverflow = await page.evaluate(() => {
@@ -147,10 +149,10 @@ try {
   await page.getByRole('button', { name: 'Выйти' }).click()
   await page.waitForURL('**/admin/login')
   await page.locator('[name=username]').fill('browser-second')
-  await page.locator('[name=password]').fill('browser-password-2')
+  await page.locator('[name=password]').fill('я'.repeat(36))
   await page.getByRole('button', { name: 'Войти' }).click()
   await page.waitForURL('**/admin/change-password')
-  await page.getByLabel('Текущий пароль').fill('browser-password-2')
+  await page.getByLabel('Текущий пароль').fill('я'.repeat(36))
   await page
     .getByLabel('Новый пароль', { exact: true })
     .fill('browser-password-3')

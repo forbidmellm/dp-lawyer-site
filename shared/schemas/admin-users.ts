@@ -1,8 +1,9 @@
 import { z } from 'zod'
+import { passwordPolicyError } from '../password-policy'
 export const adminUsername = z.string().regex(/^[a-zA-Z0-9._-]{3,64}$/)
-export const adminPassword = z.string().refine((value) => {
-  const size = new TextEncoder().encode(value).length
-  return size >= 12 && size <= 72
+export const adminPassword = z.string().superRefine((value, ctx) => {
+  const message = passwordPolicyError(value)
+  if (message) ctx.addIssue({ code: 'custom', message })
 })
 export const adminCreateSchema = z
   .object({ username: adminUsername, password: adminPassword })
