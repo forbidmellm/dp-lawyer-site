@@ -95,6 +95,10 @@ try {
         },
       )
       upstream.on('error', () => {
+        if (res.headersSent) {
+          res.destroy()
+          return
+        }
         res.writeHead(502)
         res.end()
       })
@@ -115,6 +119,34 @@ try {
   await page.locator('[name=password]').fill('browser-password-1')
   await page.getByRole('button', { name: 'Войти' }).click()
   await page.waitForURL('**/admin')
+  await page.goto(`${origin}/admin/settings`)
+  const phone = page.getByLabel('Телефон')
+  await phone.pressSequentially('89000000000')
+  assert.equal(await phone.inputValue(), '+7 (900) 000-00-00')
+  await phone.fill('')
+  await phone.pressSequentially('+442079460000')
+  assert.equal(await phone.inputValue(), '+442079460000')
+  await phone.fill('890000000001')
+  await page.getByRole('button', { name: 'Сохранить настройки' }).click()
+  await page.getByText('Укажите полный номер телефона.').waitFor()
+  await phone.fill('89000000000')
+  await page
+    .getByLabel('VK', { exact: true })
+    .fill('https://vk.ru/example?from=share')
+  await page
+    .getByLabel('Instagram', { exact: true })
+    .fill('https://www.instagram.com/example.user/?utm_source=qr')
+  await page.getByRole('button', { name: 'Сохранить настройки' }).click()
+  await page.getByText('Настройки сохранены.').waitFor()
+  assert.equal(
+    await page.getByLabel('VK', { exact: true }).inputValue(),
+    'https://vk.ru/example',
+  )
+  assert.equal(
+    await page.getByLabel('Instagram', { exact: true }).inputValue(),
+    'https://instagram.com/example.user',
+  )
+  await page.goto(`${origin}/admin`)
   await page.getByRole('link', { name: 'Администраторы' }).click()
   await page.getByLabel('Логин').fill('browser-second')
   const temporaryPassword = page.getByLabel('Временный пароль', { exact: true })

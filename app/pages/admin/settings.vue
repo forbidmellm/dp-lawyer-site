@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { z } from 'zod'
+import { formatPhone } from '~~/shared/phone'
 import { settingsSchema } from '~~/shared/schemas/settings'
 type Settings = z.infer<typeof settingsSchema>
 type Media = { id: string; url: string; size: number }
@@ -15,14 +16,59 @@ const message = ref('')
 const uploadMessage = ref('')
 const pending = ref(false)
 const errors = ref<Record<string, string>>({})
-function formatPhone(): void {
-  const digits = form.phone.replace(/\D/g, '')
-  if (
-    digits.length === 11 &&
-    (digits.startsWith('7') || digits.startsWith('8'))
-  ) {
-    form.phone = `+7 (${digits.slice(1, 4)}) ${digits.slice(4, 7)}-${digits.slice(7, 9)}-${digits.slice(9)}`
+function updatePhone(event: Event): void {
+  const input = event.target
+  if (!(input instanceof HTMLInputElement)) return
+  const raw = input.value
+  const cursor = input.selectionStart ?? raw.length
+  const before = raw.slice(0, cursor).replace(/\D/g, '').length
+  const digits = raw.replace(/\D/g, '')
+  const addedPrefix = !raw.trimStart().startsWith('+') && !/^[78]/.test(digits)
+  const formatted = formatPhone(raw)
+  const wanted = before + (addedPrefix && before > 0 ? 1 : 0)
+  let position =
+    wanted === 0 ? Math.min(cursor, formatted.length) : formatted.length
+  let seen = 0
+  for (let index = 0; index < formatted.length; index++) {
+    if (/\d/.test(formatted[index] ?? '')) seen++
+    if (seen === wanted && wanted > 0) {
+      position = index + 1
+      break
+    }
   }
+  input.value = formatted
+  form.phone = formatted
+  input.setSelectionRange(position, position)
+}
+
+function editPhone(event: InputEvent): void {
+  const input = event.target
+  if (!(input instanceof HTMLInputElement)) return
+  if (
+    !['deleteContentBackward', 'deleteContentForward'].includes(event.inputType)
+  )
+    return
+  const start = input.selectionStart
+  const end = input.selectionEnd
+  if (start === null || start !== end) return
+  const backwards = event.inputType === 'deleteContentBackward'
+  let index = backwards ? start - 1 : start
+  if (
+    index < 0 ||
+    index >= input.value.length ||
+    /\d/.test(input.value[index] ?? '')
+  )
+    return
+  while (
+    index >= 0 &&
+    index < input.value.length &&
+    !/\d/.test(input.value[index] ?? '')
+  )
+    index += backwards ? -1 : 1
+  if (index < 0 || index >= input.value.length) return
+  event.preventDefault()
+  input.setRangeText('', index, index + 1, 'end')
+  updatePhone(event)
 }
 
 async function save(): Promise<void> {
@@ -94,13 +140,14 @@ useSeoMeta({ title: 'Настройки сайта', robots: 'noindex, nofollow'
       </label>
       <label
         >Телефон<input
-          v-model="form.phone"
+          :value="form.phone"
           type="tel"
-          maxlength="30"
+          inputmode="tel"
           placeholder="+7 (900) 000-00-00"
           :aria-invalid="Boolean(errors.phone)"
           aria-describedby="phone-error"
-          @blur="formatPhone"
+          @beforeinput="editPhone"
+          @input="updatePhone"
         /><span v-if="errors.phone" id="phone-error" class="field-error">{{
           errors.phone
         }}</span></label
