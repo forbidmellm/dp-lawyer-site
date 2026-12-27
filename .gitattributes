@@ -1,2 +1,3 @@
 infrastructure/*.sh text eol=lf
 infrastructure/dp-lawyer-backup text eol=lf
+tests/integration/*.sh text eol=lf

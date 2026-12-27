@@ -13,12 +13,39 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
           cache: npm
       - run: npm ci
       - run: npm run quality
-  image:
+      - name: Build for browser integration test
+        run: node scripts/run-without-warnings.mjs node_modules/nuxt/bin/nuxt.mjs build
+      - name: Test administrator interface in browser
+        run: node tests/integration/admin-browser.mjs
+  integration:
     needs: quality
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build application image for integration tests
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: dp-lawyer:integration
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Test deployment and rollback
+        run: |
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$GITHUB_WORKSPACE:/repo:ro" \
+            -e TEST_APP_IMAGE=dp-lawyer:integration \
+            docker:27-cli sh -ec 'apk add --no-cache bash util-linux >/dev/null && bash /repo/tests/integration/cleanup-logic.test.sh && bash /repo/tests/integration/deploy.test.sh'
+  image:
+    needs: [quality, integration]
     runs-on: ubuntu-latest
     permissions:
       contents: read

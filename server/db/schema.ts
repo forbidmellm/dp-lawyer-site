@@ -78,11 +78,20 @@ export const courtCases = sqliteTable(
   ],
 )
 
-export const adminUsers = sqliteTable('admin_users', {
-  id: integer('id').primaryKey(),
-  username: text('username').notNull(),
-  passwordHash: text('password_hash').notNull(),
-})
+export const adminUsers = sqliteTable(
+  'admin_users',
+  {
+    id: integer('id').primaryKey(),
+    username: text('username').notNull(),
+    passwordHash: text('password_hash').notNull(),
+    isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
+    mustChangePassword: integer('must_change_password', { mode: 'boolean' })
+      .notNull()
+      .default(false),
+    createdAt: integer('created_at').notNull().default(0),
+  },
+  (table) => [uniqueIndex('admin_users_username_unique').on(table.username)],
+)
 
 export const adminSessions = sqliteTable(
   'admin_sessions',
@@ -111,6 +120,8 @@ export const siteSettings = sqliteTable('site_settings', {
   phone: text('phone').notNull().default(''),
   telegram: text('telegram').notNull().default(''),
   vk: text('vk').notNull().default(''),
+  max: text('max').notNull().default(''),
+  instagram: text('instagram').notNull().default(''),
   photoId: text('photo_id').references(() => mediaFiles.id),
   seoTitle: text('seo_title').notNull().default(''),
   seoDescription: text('seo_description').notNull().default(''),

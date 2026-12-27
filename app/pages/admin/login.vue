@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const route = useRoute()
 const username = ref('')
 const password = ref('')
 const errorMessage = ref('')
@@ -7,12 +8,14 @@ async function submit(): Promise<void> {
   errorMessage.value = ''
   pending.value = true
   try {
-    await $fetch('/api/auth/login', {
+    const result = await $fetch('/api/auth/login', {
       method: 'POST',
       body: { username: username.value, password: password.value },
     })
     password.value = ''
-    await navigateTo('/admin')
+    await navigateTo(
+      result.mustChangePassword ? '/admin/change-password' : '/admin',
+    )
   } catch {
     password.value = ''
     errorMessage.value =
@@ -29,6 +32,9 @@ useSeoMeta({ title: 'Вход — управление сайтом', robots: 'n
     <div class="admin-panel glass-card">
       <p class="eyebrow">УПРАВЛЕНИЕ САЙТОМ</p>
       <h1>Вход</h1>
+      <p v-if="route.query.passwordChanged === '1'" role="status">
+        Пароль изменён. Войдите заново.
+      </p>
       <form class="admin-form" @submit.prevent="submit">
         <label
           >Имя пользователя<input
