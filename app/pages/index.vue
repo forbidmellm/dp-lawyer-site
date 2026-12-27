@@ -294,12 +294,16 @@ useSeoMeta({
                 v-if="settings?.instagram"
                 class="contact-link"
                 :href="settings.instagram"
+                aria-describedby="instagram-disclosure"
                 rel="noopener noreferrer"
                 ><img
                   class="contact-icon"
                   src="/icons/instagram.svg"
                   alt=""
-                  aria-hidden="true" />Instagram <ArrowIcon
+                  aria-hidden="true" /><span
+                  >Instagram<sup aria-hidden="true">*</sup></span
+                >
+                <ArrowIcon
               /></a>
             </div>
             <span class="contact-label">ПОДОПРИГОРА / ЮРИСТ</span>
@@ -310,6 +314,15 @@ useSeoMeta({
           <span>ПОДОПРИГОРА ДМИТРИЙ АНДРЕЕВИЧ</span
           ><a href="#main-content">НАВЕРХ <ArrowIcon direction="up" /></a>
         </footer>
+        <p
+          v-if="settings?.instagram"
+          id="instagram-disclosure"
+          class="instagram-disclosure"
+        >
+          * Instagram — продукт компании Meta Platforms Inc., признанной
+          экстремистской организацией, деятельность которой запрещена на
+          территории Российской Федерации.
+        </p>
       </div>
     </section>
   </main>

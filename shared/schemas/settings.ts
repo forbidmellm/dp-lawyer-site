@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { formatPhone, isValidPhone } from '../phone'
 
 const services = {
   telegram: { host: 't.me', pattern: /^[A-Za-z0-9_]{5,32}$/ },
@@ -15,18 +16,27 @@ function contact(service: keyof typeof services) {
     .transform((value, ctx) => {
       if (!value) return ''
       let identifier = value.replace(/^@/, '')
+      let outputHost: string = host
       if (/^https?:\/\//i.test(value)) {
         try {
           const url = new URL(value)
           if (
             url.protocol !== 'https:' ||
-            ![host, `www.${host}`].includes(url.hostname) ||
+            ![
+              host,
+              `www.${host}`,
+              ...(service === 'vk' ? ['vk.ru', 'www.vk.ru'] : []),
+            ].includes(url.hostname) ||
             url.username ||
             url.password ||
-            url.search ||
-            url.hash
+            url.port ||
+            ((url.search || url.hash) &&
+              service !== 'vk' &&
+              service !== 'instagram')
           )
             throw new Error('Invalid URL')
+          if (service === 'vk' && ['vk.ru', 'www.vk.ru'].includes(url.hostname))
+            outputHost = 'vk.ru'
           identifier = url.pathname.replace(/^\/+|\/+$/g, '')
           if (service === 'max') {
             if (!identifier.startsWith('u/')) throw new Error('Invalid MAX URL')
@@ -47,7 +57,7 @@ function contact(service: keyof typeof services) {
         })
         return z.NEVER
       }
-      return `https://${host}/${service === 'max' ? 'u/' : ''}${identifier}`
+      return `https://${outputHost}/${service === 'max' ? 'u/' : ''}${identifier}`
     })
 }
 
@@ -56,15 +66,11 @@ export const settingsSchema = z
     fullName: z.string().max(200, 'Не более 200 символов.'),
     slogan: z.string().max(200, 'Не более 200 символов.'),
     biography: z.string().max(10000, 'Не более 10000 символов.'),
-    phone: z.union([
-      z.literal(''),
-      z
-        .string()
-        .regex(
-          /^\+?[0-9 ()-]{6,30}$/,
-          'Укажите номер телефона в допустимом формате.',
-        ),
-    ]),
+    phone: z
+      .string()
+      .regex(/^\+?[0-9 ()-]*$/, 'Укажите номер телефона в допустимом формате.')
+      .transform(formatPhone)
+      .refine(isValidPhone, 'Укажите полный номер телефона.'),
     telegram: contact('telegram'),
     vk: contact('vk'),
     max: contact('max'),

@@ -608,6 +608,14 @@ button {
   letter-spacing: 0.08em;
 }
 
+.instagram-disclosure {
+  max-width: 46rem;
+  margin-top: 1.5rem;
+  color: #d3d5d3;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
 @media (width <= 720px) {
   .page-width {
     width: calc(100% - 2rem);
@@ -633,6 +641,10 @@ button {
     bottom: 8rem;
     width: 52%;
     opacity: 0.3;
+  }
+
+  .hero-art span {
+    display: none;
   }
 
   .hero-bottom {

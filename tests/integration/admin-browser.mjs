@@ -95,6 +95,10 @@ try {
         },
       )
       upstream.on('error', () => {
+        if (res.headersSent) {
+          res.destroy()
+          return
+        }
         res.writeHead(502)
         res.end()
       })
@@ -111,10 +115,65 @@ try {
     ignoreHTTPSErrors: true,
   })
   await page.goto(`${origin}/admin/login`)
+  await page.waitForLoadState('networkidle')
   await page.locator('[name=username]').fill('browser-admin')
   await page.locator('[name=password]').fill('browser-password-1')
   await page.getByRole('button', { name: 'Войти' }).click()
   await page.waitForURL('**/admin')
+  await page.goto(`${origin}/admin/settings`)
+  const phone = page.getByLabel('Телефон')
+  await phone.pressSequentially('89000000000')
+  assert.equal(await phone.inputValue(), '+7 (900) 000-00-00')
+  await phone.fill('')
+  await phone.pressSequentially('+442079460000')
+  assert.equal(await phone.inputValue(), '+442079460000')
+  await phone.fill('890000000001')
+  await page.getByRole('button', { name: 'Сохранить настройки' }).click()
+  await page.getByText('Укажите полный номер телефона.').waitFor()
+  await phone.fill('89000000000')
+  await page
+    .getByLabel('VK', { exact: true })
+    .fill('https://vk.ru/example?from=share')
+  await page
+    .getByLabel('Instagram', { exact: true })
+    .fill('https://www.instagram.com/example.user/?utm_source=qr')
+  await page.getByRole('button', { name: 'Сохранить настройки' }).click()
+  await page.getByText('Настройки сохранены.').waitFor()
+  assert.equal(
+    await page.getByLabel('VK', { exact: true }).inputValue(),
+    'https://vk.ru/example',
+  )
+  assert.equal(
+    await page.getByLabel('Instagram', { exact: true }).inputValue(),
+    'https://instagram.com/example.user',
+  )
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto(`${origin}/`)
+    const instagram = page.getByRole('link', { name: 'Instagram', exact: true })
+    const disclosure = page.locator('#instagram-disclosure')
+    assert.equal(
+      await instagram.getAttribute('aria-describedby'),
+      'instagram-disclosure',
+    )
+    assert.equal(await instagram.locator('sup').innerText(), '*')
+    assert.equal(await disclosure.isVisible(), true)
+    assert.match(await disclosure.innerText(), /Meta Platforms Inc\./)
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+      true,
+    )
+  }
+  await page.goto(`${origin}/admin/settings`)
+  await page.getByLabel('Instagram', { exact: true }).fill('')
+  await page.getByRole('button', { name: 'Сохранить настройки' }).click()
+  await page.getByText('Настройки сохранены.').waitFor()
+  await page.goto(`${origin}/`)
+  assert.equal(await page.locator('#instagram-disclosure').count(), 0)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(`${origin}/admin`)
   await page.getByRole('link', { name: 'Администраторы' }).click()
   await page.getByLabel('Логин').fill('browser-second')
   const temporaryPassword = page.getByLabel('Временный пароль', { exact: true })
