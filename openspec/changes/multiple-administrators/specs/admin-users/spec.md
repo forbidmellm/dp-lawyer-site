@@ -1,4 +1,4 @@
-## MODIFIED Requirements
+## ADDED Requirements
 
 ### Requirement: Вход администратора
 
@@ -15,8 +15,6 @@
 #### Scenario: Обязательная смена пароля
 - **WHEN** администратор входит с временным паролем
 - **THEN** административные действия недоступны до смены пароля
-
-## ADDED Requirements
 
 ### Requirement: Управление администраторами
 
