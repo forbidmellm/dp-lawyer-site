@@ -38,12 +38,26 @@ export default defineEventHandler((event) => {
     if (getRequestHeader(event, 'origin') !== applicationOrigin())
       throw createError({ statusCode: 403, message: 'Forbidden' })
   }
-  if (!isAdminApi && !isAdminPage) return undefined
+  const isChangePassword = path === '/api/auth/change-password'
+  if (!isAdminApi && !isAdminPage && !isChangePassword) return undefined
   setResponseHeader(event, 'Cache-Control', 'no-store')
-  if (!getAuthService().isAuthenticated(getCookie(event, sessionCookie))) {
-    if (isAdminApi)
+  const session = getAuthService().getSession(getCookie(event, sessionCookie))
+  if (!session) {
+    if (isAdminApi || isChangePassword)
       throw createError({ statusCode: 401, message: 'Unauthorized' })
     return sendRedirect(event, '/admin/login', 302)
+  }
+  if (
+    session.mustChangePassword &&
+    path !== '/admin/change-password' &&
+    !isChangePassword
+  ) {
+    if (isAdminApi)
+      throw createError({
+        statusCode: 403,
+        message: 'Password change required',
+      })
+    return sendRedirect(event, '/admin/change-password', 302)
   }
   return undefined
 })
