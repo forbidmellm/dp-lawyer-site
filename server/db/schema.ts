@@ -120,6 +120,8 @@ export const siteSettings = sqliteTable('site_settings', {
   phone: text('phone').notNull().default(''),
   telegram: text('telegram').notNull().default(''),
   vk: text('vk').notNull().default(''),
+  max: text('max').notNull().default(''),
+  instagram: text('instagram').notNull().default(''),
   photoId: text('photo_id').references(() => mediaFiles.id),
   seoTitle: text('seo_title').notNull().default(''),
   seoDescription: text('seo_description').notNull().default(''),

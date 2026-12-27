@@ -226,34 +226,85 @@ useSeoMeta({
       aria-labelledby="contacts-title"
     >
       <div class="page-width">
-        <p class="eyebrow">КОНТАКТЫ</p>
         <div class="contact-layout">
-          <h2 id="contacts-title">Обсудим<br />вашу ситуацию.</h2>
-          <div>
-            <p v-if="!settings?.phone && !settings?.telegram && !settings?.vk">
-              Контактные данные и форма обращения будут доступны после их
-              настройки.
+          <h2 id="contacts-title">Обсудим вашу ситуацию.</h2>
+          <div class="contact-details">
+            <p
+              v-if="
+                !settings?.phone &&
+                !settings?.telegram &&
+                !settings?.vk &&
+                !settings?.max &&
+                !settings?.instagram
+              "
+            >
+              Контактные данные будут доступны после их настройки.
             </p>
             <div v-else class="contact-links">
               <a
                 v-if="settings?.phone"
+                class="contact-link"
                 :href="`tel:${settings.phone.replace(/[^+0-9]/g, '')}`"
-                >{{ settings.phone }}</a><a
+                ><svg
+                  class="contact-icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path
+                    d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.69 2.8a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.28-1.28a2 2 0 0 1 2.11-.45c.9.33 1.84.56 2.8.69A2 2 0 0 1 22 16.92z"
+                  /></svg
+                >{{ settings.phone }}</a
+              ><a
                 v-if="settings?.telegram"
+                class="contact-link"
                 :href="settings.telegram"
                 rel="noopener noreferrer"
-                >Telegram <ArrowIcon /></a
+                ><img
+                  class="contact-icon"
+                  src="/icons/telegram.svg"
+                  alt=""
+                  aria-hidden="true" />Telegram <ArrowIcon /></a
               ><a
                 v-if="settings?.vk"
+                class="contact-link"
                 :href="settings.vk"
                 rel="noopener noreferrer"
-                >VK <ArrowIcon
+                ><img
+                  class="contact-icon"
+                  src="/icons/vk.svg"
+                  alt=""
+                  aria-hidden="true" />VK <ArrowIcon /></a
+              ><a
+                v-if="settings?.max"
+                class="contact-link"
+                :href="settings.max"
+                rel="noopener noreferrer"
+                ><img
+                  class="contact-icon"
+                  src="/icons/max.svg"
+                  alt=""
+                  aria-hidden="true" />MAX <ArrowIcon /></a
+              ><a
+                v-if="settings?.instagram"
+                class="contact-link"
+                :href="settings.instagram"
+                rel="noopener noreferrer"
+                ><img
+                  class="contact-icon"
+                  src="/icons/instagram.svg"
+                  alt=""
+                  aria-hidden="true" />Instagram <ArrowIcon
               /></a>
             </div>
-            <ContactForm /><span class="contact-label"
-              >ПОДОПРИГОРА / ЮРИСТ</span
-            >
+            <span class="contact-label">ПОДОПРИГОРА / ЮРИСТ</span>
           </div>
+          <ContactForm class="contact-inquiry" />
         </div>
         <footer>
           <span>ПОДОПРИГОРА ДМИТРИЙ АНДРЕЕВИЧ</span

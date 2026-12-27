@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
@@ -14,6 +14,78 @@ import {
   emptySettings,
 } from '../server/repositories/settings.ts'
 import { settingsSchema } from '../shared/schemas/settings.ts'
+
+test('миграция сохраняет существующие контакты', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'site-migration-'))
+  const { sqlite } = openDatabase(join(directory, 'db.sqlite'))
+  try {
+    sqlite.exec(
+      'CREATE TABLE site_settings (id INTEGER PRIMARY KEY, phone TEXT NOT NULL, telegram TEXT NOT NULL, vk TEXT NOT NULL)',
+    )
+    sqlite
+      .prepare('INSERT INTO site_settings VALUES (?, ?, ?, ?)')
+      .run(1, '+7 900 000-00-00', 'https://t.me/example_user', '')
+    sqlite.exec(
+      readFileSync('server/db/migrations/0007_dapper_storm.sql', 'utf8'),
+    )
+    assert.deepEqual(
+      sqlite
+        .prepare('SELECT phone, telegram, max, instagram FROM site_settings')
+        .get(),
+      {
+        phone: '+7 900 000-00-00',
+        telegram: 'https://t.me/example_user',
+        max: '',
+        instagram: '',
+      },
+    )
+  } finally {
+    sqlite.close()
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+test('контакты нормализуются и недопустимые адреса отклоняются', () => {
+  const parsed = settingsSchema.parse({
+    ...emptySettings,
+    telegram: '@example_user',
+    vk: 'example.user',
+    max: 'f9LHodD0cOLPNQwmOW7NL01VQKn7hlecf0cHxmw13EarHtpNah2E5B_bo2E',
+    instagram: '@example.user',
+  })
+  assert.equal(parsed.telegram, 'https://t.me/example_user')
+  assert.equal(parsed.vk, 'https://vk.com/example.user')
+  assert.equal(
+    parsed.max,
+    'https://max.ru/u/f9LHodD0cOLPNQwmOW7NL01VQKn7hlecf0cHxmw13EarHtpNah2E5B_bo2E',
+  )
+  assert.equal(parsed.instagram, 'https://instagram.com/example.user')
+  assert.equal(
+    settingsSchema.parse({ ...emptySettings, max: parsed.max }).max,
+    parsed.max,
+  )
+  assert.equal(
+    settingsSchema.safeParse({
+      ...emptySettings,
+      max: 'https://max.ru/example',
+    }).success,
+    false,
+  )
+  assert.equal(
+    settingsSchema.safeParse({
+      ...emptySettings,
+      max: 'https://evil.invalid/u/test',
+    }).success,
+    false,
+  )
+  assert.equal(
+    settingsSchema.safeParse({
+      ...emptySettings,
+      instagram: 'javascript:alert(1)',
+    }).success,
+    false,
+  )
+})
 
 test('изображения проверяются и настройки сохраняются без фиктивных значений', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'site-media-'))
