@@ -122,12 +122,26 @@ try {
     .fill('browser-password-2')
   await page.getByRole('button', { name: 'Добавить' }).click()
   await page.getByRole('heading', { name: 'browser-second' }).waitFor()
-  assert.equal(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= window.innerWidth,
-    ),
-    true,
-    'mobile layout overflows',
+  const mobileOverflow = await page.evaluate(() => {
+    const elements = [...document.querySelectorAll('body *')]
+      .filter(
+        (element) => element.getBoundingClientRect().right > window.innerWidth,
+      )
+      .slice(0, 20)
+      .map((element) => ({
+        tag: element.tagName,
+        className: element.className,
+        right: element.getBoundingClientRect().right,
+      }))
+    return {
+      width: document.documentElement.scrollWidth,
+      viewport: window.innerWidth,
+      elements,
+    }
+  })
+  assert.ok(
+    mobileOverflow.width <= mobileOverflow.viewport,
+    `mobile layout overflows: ${JSON.stringify(mobileOverflow)}`,
   )
   await page.goto(`${origin}/admin`)
   await page.getByRole('button', { name: 'Выйти' }).click()
